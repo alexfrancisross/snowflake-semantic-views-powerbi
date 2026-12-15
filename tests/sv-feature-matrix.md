@@ -87,9 +87,13 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
 | Direct many-to-many | Enabled (public preview) |
 | Ad-hoc `WITH ... AS SEMANTIC VIEW` | **Not enabled** |
 
+## Answered on the VM (PQTest 2.160.2)
+
+- `ExecuteMetadataQuery` (ADBC) returns `DESCRIBE SEMANTIC VIEW` rows unchanged, with lowercase
+  column names (`tests/pqtest/queries/02-metadata/SV-V2-Describe-Schema`).
+
 ## Still to answer on the VM (Power BI Desktop 2.160)
 
-- Does `ExecuteMetadataQuery` (ADBC) return `DESCRIBE SEMANTIC VIEW` rows unchanged?
 - Does Desktop show `Documentation.FieldDescription` from a custom connector's DirectQuery table
   type in the Fields pane?
 - Does a navigation item whose `Data` is a function bind to a dynamic M parameter in DirectQuery?

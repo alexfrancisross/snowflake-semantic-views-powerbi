@@ -54,13 +54,6 @@ DiagnosticsModule = Extension.LoadFunction("Diagnostics.pqm");
 SqlGenerator = Extension.LoadFunction("SqlGenerator.pqm");
 
 // =============================================================================
-// ADBC SQL GENERATOR (for Standard Tables DirectQuery) - DISABLED FOR DEBUGGING
-// =============================================================================
-// TODO: Re-enable once SqlGeneratorCommon.pqm loading issue is resolved
-// SqlGeneratorHelpers = Extension.LoadFunction("SqlGeneratorCommon.pqm");
-// AdbcSqlGenerator = null;  // Placeholder
-
-// =============================================================================
 // FILTER PARSER MODULE
 // =============================================================================
 // Load FilterParser.pqm module for OnSelectRows filter expression parsing
@@ -75,8 +68,20 @@ FilterParser = Extension.LoadFunction("FilterParser.pqm");
 ErrorHandling = Extension.LoadFunction("ErrorHandling.pqm");
 
 // =============================================================================
+// DESCRIBE PARSER MODULE
+// =============================================================================
+// Load DescribeParser.pqm: turns DESCRIBE SEMANTIC VIEW rows into a ViewMeta record
+// (tables, relationships, member synonyms/sample values/filters, variables, imports)
+// and formats the column and view descriptions shown in Power BI
+DescribeParser = Extension.LoadFunction("DescribeParser.pqm");
+
+// =============================================================================
 // STRING CONSTANTS
 // =============================================================================
+// Connector version for the query tag, ADBC app name and Get Data text.
+// Keep in step with [Version] above (which must be a literal).
+CONNECTOR_VERSION = "3.3.2";
+
 // Column kinds (from semantic view metadata)
 KIND_DIMENSION = "DIMENSION";
 KIND_METRIC = "METRIC";
@@ -318,13 +323,19 @@ SnowflakeSemanticViewsType =
         ]),
         optional useHighPrecision as (type logical meta [
             Documentation.FieldCaption = "Use High Precision",
-            Documentation.FieldDescription = "Use Decimal type for numeric values (true) or Int64/Double (false). Default is true (high precision).",
+            Documentation.FieldDescription = "Ask the Snowflake driver for Decimal values (true) instead of Int64/Double (false). Default is false, which avoids decimal overflow on wide NUMBER types.",
             Documentation.AllowedValues = { true, false }
         ]),
         optional dateTimePrecision as (type text meta [
             Documentation.FieldCaption = "DateTime Precision",
-            Documentation.FieldDescription = "Precision for datetime values. Default is 'microseconds' (Power BI limit).",
+            Documentation.FieldDescription = "Maximum timestamp precision requested from the Snowflake driver. Default is 'nanoseconds'; Power BI keeps microseconds either way.",
             Documentation.AllowedValues = { "microseconds", "nanoseconds" }
+        ]),
+        optional describeMetadata as (type logical meta [
+            Documentation.FieldCaption = "Read semantic view details (DESCRIBE)",
+            Documentation.FieldDescription = "Run DESCRIBE SEMANTIC VIEW to show comments, synonyms, sample values, filters and relationships in field descriptions. Turn off for schemas with very many semantic views. Default is true.",
+            Documentation.AllowedValues = { true, false },
+            DataSource.Path = false
         ])
     ) as table meta [
         Documentation.Name = "Snowflake Semantic Views Connector",
@@ -344,7 +355,8 @@ SnowflakeSemanticViewsImpl = (
     optional connectionTimeout as number,
     optional commandTimeout as number,
     optional useHighPrecision as logical,
-    optional dateTimePrecision as text
+    optional dateTimePrecision as text,
+    optional describeMetadata as logical
 ) as table =>
     let
         // Get credentials - server and warehouse are guaranteed to be present
@@ -370,13 +382,15 @@ SnowflakeSemanticViewsImpl = (
         // Command timeout: user-specified or default 300 seconds (5 minutes) for query execution
         actualCommandTimeout = if commandTimeout <> null then commandTimeout else DEFAULT_COMMAND_TIMEOUT,
 
-        // UseHighPrecision: true = Decimal type for numbers, false = Int64/Double
-        // Default is true (high precision) to preserve data accuracy
-        actualUseHighPrecision = if useHighPrecision <> null then useHighPrecision else true,
+        // UseHighPrecision: true = driver returns Decimal, false = Int64/Double.
+        // Default false: high precision overflows on wide NUMBER types (e.g. NUMBER(38,0) sums)
+        actualUseHighPrecision = if useHighPrecision <> null then useHighPrecision else false,
 
-        // DateTimePrecision: "microseconds" or "nanoseconds"
-        // Default is "microseconds" because Power BI DateTime only supports microsecond precision
-        actualDateTimePrecision = if dateTimePrecision <> null then dateTimePrecision else "microseconds",
+        // DateTimePrecision: "microseconds" or "nanoseconds" (driver max_timestamp_precision)
+        actualDateTimePrecision = if dateTimePrecision <> null then dateTimePrecision else "nanoseconds",
+
+        // DESCRIBE SEMANTIC VIEW enrichment (descriptions, filters, variables). Default on.
+        actualDescribeMetadata = describeMetadata <> false,
 
         // ============================================================================
         // CREATE DIRECTQUERY VIEW (ADBC Pattern)
@@ -511,7 +525,8 @@ SnowflakeSemanticViewsImpl = (
                                                 in
                                                     [ColumnName = colName,
                                                      ColumnType = metaRecord[ColumnType],
-                                                     ColumnKind = metaRecord[ColumnKind]]
+                                                     ColumnKind = metaRecord[ColumnKind],
+                                                     Description = metaRecord[Description]?]
                                         in
                                             result
                                 ),
@@ -537,8 +552,14 @@ SnowflakeSemanticViewsImpl = (
                                 // Combine regular columns with computed columns
                                 allMetadata = List.Combine({selectedMetadata, computedMetadata}),
 
-                                // Use type number for metrics (ADBC returns proper numeric types)
-                                typeWithAggregation = BuildMinimalTableType(allMetadata),
+                                // Use type number for metrics (ADBC returns proper numeric types).
+                                // The DESCRIBE summary (tables, relationships, filters, variables)
+                                // goes on the table type as its documentation.
+                                viewSummary = DescribeParser[FormatViewSummary](state[ViewMeta]? ?? DescribeParser[EmptyViewMeta]),
+                                minimalTableType = BuildMinimalTableType(allMetadata),
+                                typeWithAggregation = if viewSummary = null then minimalTableType
+                                    else minimalTableType meta (Value.Metadata(minimalTableType) &
+                                        [Documentation.Name = state[Table], Documentation.LongDescription = viewSummary]),
                                 _ = Diagnostics.Trace(TraceLevel.Information,
                                     "SemanticView/GetSelectedType/WithAggregation",
                                     [Strategy = "alias resolution via AliasMap for proper types",
@@ -1123,6 +1144,13 @@ SnowflakeSemanticViewsImpl = (
 
         BuildCustomNavigation = () as table =>
             let
+                // Role and precision options, passed through to every ADBC connection
+                sessionOptions = [
+                    Role = actualRole,
+                    UseHighPrecision = actualUseHighPrecision,
+                    DateTimePrecision = actualDateTimePrecision
+                ],
+
                 // Create execution context
                 // Uses credentials from GetCredentials()
                 // ALL auth types now use ADBC (unified execution path)
@@ -1142,7 +1170,7 @@ SnowflakeSemanticViewsImpl = (
                                 Passphrase = credentials[Passphrase],
                                 CommandTimeout = actualCommandTimeout,
                                 ConnectionTimeout = actualConnectionTimeout
-                            ],
+                            ] & sessionOptions,
                             sql
                         )
                     else if actualTokenType = "PAT" or actualTokenType = "OAUTH" then
@@ -1157,7 +1185,7 @@ SnowflakeSemanticViewsImpl = (
                                 Username = actualUsername,  // Required for PAT auth_snowflake
                                 CommandTimeout = actualCommandTimeout,
                                 ConnectionTimeout = actualConnectionTimeout
-                            ],
+                            ] & sessionOptions,
                             sql
                         )
                     else
@@ -1189,7 +1217,8 @@ SnowflakeSemanticViewsImpl = (
                     CommandTimeout = actualCommandTimeout,
                     // Precision settings (Phase 2.3 and 2.4)
                     UseHighPrecision = actualUseHighPrecision,
-                    DateTimePrecision = actualDateTimePrecision
+                    DateTimePrecision = actualDateTimePrecision,
+                    DescribeMetadata = actualDescribeMetadata
                 ],
 
                 // Get databases - use ExecuteMetadataQuery for caching (deterministic body/headers)
@@ -1455,7 +1484,9 @@ SnowflakeSemanticViewsImpl = (
                 result = if isSemantic then
                     // SEMANTIC VIEW: Use Table.View with handlers for DirectQuery
                     let
-                        metadata = GetSemanticViewMetadata(context, qualifiedName),
+                        model = GetSemanticViewModel(context, qualifiedName),
+                        metadata = model[Metadata],
+                        viewMeta = model[ViewMeta],
 
                         // FIX: Pre-extract metric names for position-based mapping fallback
                         // When OnSelectColumns receives aliases (a0, a1), we need this for OnGroup
@@ -1485,7 +1516,9 @@ SnowflakeSemanticViewsImpl = (
                             // Strict folding mode - throw error on unsupported filters
                             StrictFoldingMode = STRICT_FOLDING_MODE,
                             // Preview optimization: cached high-cardinality dimension filter info
-                            PreviewFilterInfo = previewFilterInfo
+                            PreviewFilterInfo = previewFilterInfo,
+                            // DESCRIBE SEMANTIC VIEW model (empty when DESCRIBE is off or failed)
+                            ViewMeta = viewMeta
                         ],
 
                         _ = Diagnostics.Trace(TraceLevel.Information,
@@ -1935,8 +1968,24 @@ BuildMinimalTableType = (metadata as list) as type =>
                     Table.TransformColumnTypes(state, {{columnName, baseType}})
         ),
 
-        // Extract type
-        minimalType = Value.Type(typedTable),
+        // Attach column descriptions (Documentation.FieldDescription) to the field types.
+        // Power BI shows these as field tooltips; columns without a description keep
+        // their type unchanged.
+        typedType = Value.Type(typedTable),
+        descriptions = List.Select(metadata, each ([Description]? ?? "") <> ""),
+        minimalType = if List.IsEmpty(descriptions) then typedType
+            else
+                let
+                    fields = Type.RecordFields(Type.TableRow(typedType)),
+                    describedFields = List.Accumulate(descriptions, fields, (state, col) =>
+                        if not Record.HasFields(state, col[ColumnName]) then state
+                        else Record.TransformFields(state, {{col[ColumnName], (f) =>
+                            [Type = f[Type] meta (Value.Metadata(f[Type]) &
+                                [Documentation.FieldDescription = col[Description]]),
+                             Optional = f[Optional]]}})),
+                    rowType = Type.ForRecord(describedFields, false)
+                in
+                    type table rowType,
 
         _ = Diagnostics.Trace(TraceLevel.Information,
             "BuildMinimalTableType/TypeNumberStrategy",
@@ -1951,8 +2000,8 @@ BuildMinimalTableType = (metadata as list) as type =>
 //
 // GetSemanticViewMetadata - Fetch column metadata for a semantic view
 //
-// Uses 3 separate SHOW queries (DIMENSIONS, METRICS, FACTS) instead of single DESC query.
-// Trade-off: 3 round-trips vs 1, but SHOW queries return:
+// Uses 3 separate SHOW queries (DIMENSIONS, METRICS, FACTS) for the column list, plus
+// DESCRIBE SEMANTIC VIEW for enrichment (see GetSemanticViewModel). SHOW queries return:
 // - Clean, typed data per column kind
 // - No post-filtering needed in M
 // - Web.Contents caching helps with repeated calls
@@ -1964,55 +2013,76 @@ BuildMinimalTableType = (metadata as list) as type =>
 // Returns: List of metadata records with ColumnName, ColumnType, ColumnKind, etc.
 //
 GetSemanticViewMetadata = (context as record, qualifiedName as text) as list =>
+    GetSemanticViewModel(context, qualifiedName)[Metadata];
+
+//
+// GetSemanticViewModel - SHOW metadata enriched with DESCRIBE SEMANTIC VIEW
+//
+// SHOW stays the source of truth for which columns exist (it already omits PRIVATE
+// members). DESCRIBE only adds detail: logical table, synonyms, sample values, filter
+// labels, variables and relationships. A failed or disabled DESCRIBE gives an empty
+// ViewMeta (Capabilities[Describe] = false) and never fails navigation.
+//
+// Returns: [Metadata = list of column records, ViewMeta = DescribeParser ViewMeta]
+//
+GetSemanticViewModel = (context as record, qualifiedName as text) as record =>
     let
+        describeEnabled = context[DescribeMetadata]? <> false,
+        describeQuery = "DESCRIBE SEMANTIC VIEW " & qualifiedName,
+        describeAttempt = if describeEnabled then
+            try Table.Buffer(context[ExecuteMetadataQuery](describeQuery))
+        else
+            [HasError = false, Value = null],
+        viewMeta = if describeAttempt[HasError] then
+            let _ = Diagnostics.Trace(TraceLevel.Warning, "GetSemanticViewModel/DESCRIBE_FAILED",
+                [Query = describeQuery, Error = describeAttempt[Error][Message]?])
+            in DescribeParser[EmptyViewMeta]
+        else
+            DescribeParser[SafeToViewMeta](describeAttempt[Value]),
+
         // Use ExecuteMetadataQuery for caching (deterministic body/headers)
-        // SHOW SEMANTIC DIMENSIONS (Web.Contents caches identical requests)
-        dimensionsQuery = "SHOW SEMANTIC DIMENSIONS IN " & qualifiedName,
-        dimensionsRaw = try context[ExecuteMetadataQuery](dimensionsQuery) otherwise
-            let _ = Diagnostics.Trace(TraceLevel.Warning, "GetSemanticViewMetadata/DIMENSIONS_FAILED",
-                [Query = dimensionsQuery, View = qualifiedName])
-            in #table({}, {}),
-        dimensions = Table.Buffer(dimensionsRaw),
-        dimensionRecords = Table.TransformRows(dimensions, (d) => [
-            ColumnName = d[name]?,
-            ColumnType = d[data_type]?,
-            ColumnKind = KIND_DIMENSION,
-            Description = d[comment]?,
-            Expression = d[expression]?,
-            NativeTypeName = d[data_type]?
-        ]),
+        RunShow = (kindWord as text, traceName as text) as table =>
+            let
+                query = "SHOW SEMANTIC " & kindWord & " IN " & qualifiedName
+            in
+                Table.Buffer(try context[ExecuteMetadataQuery](query) otherwise
+                    let _ = Diagnostics.Trace(TraceLevel.Warning, "GetSemanticViewMetadata/" & traceName & "_FAILED",
+                        [Query = query, View = qualifiedName])
+                    in #table({}, {})),
 
-        // SHOW SEMANTIC METRICS (Web.Contents caches identical requests)
-        metricsQuery = "SHOW SEMANTIC METRICS IN " & qualifiedName,
-        metricsRaw = try context[ExecuteMetadataQuery](metricsQuery) otherwise
-            let _ = Diagnostics.Trace(TraceLevel.Warning, "GetSemanticViewMetadata/METRICS_FAILED",
-                [Query = metricsQuery, View = qualifiedName])
-            in #table({}, {}),
-        metrics = Table.Buffer(metricsRaw),
-        metricRecords = Table.TransformRows(metrics, (m) => [
-            ColumnName = m[name]?,
-            ColumnType = m[data_type]?,
-            ColumnKind = KIND_METRIC,
-            Description = m[comment]?,
-            Expression = m[expression]?,
-            NativeTypeName = m[data_type]?
-        ]),
+        // One column record per SHOW row, joined to DESCRIBE on (kind, logical table, name)
+        ToColumnRecords = (rows as table, kind as text) as list =>
+            Table.TransformRows(rows, (r) =>
+                let
+                    name = r[name]?,
+                    logicalTable = r[table_name]? ?? "",
+                    comment = r[comment]?,
+                    showSynonyms = DescribeParser[ParseJsonList](r[synonyms]?),
+                    showLabels = DescribeParser[ParseJsonList](r[labels]?),
+                    described = DescribeParser[GetMember](viewMeta, kind, logicalTable, name),
+                    member = if described <> null then described
+                        else DescribeParser[FromShowRow](kind, logicalTable, name, comment, showSynonyms, showLabels),
+                    isFilter = member[IsFilter] or List.Contains(
+                        List.Transform(showLabels, each Text.Lower(Text.From(_))), "filter")
+                in [
+                    ColumnName = name,
+                    ColumnType = r[data_type]?,
+                    ColumnKind = kind,
+                    Description = DescribeParser[FormatMemberDescription](kind, logicalTable, comment, showSynonyms,
+                        member & [IsFilter = isFilter]),
+                    Comment = comment,
+                    LogicalTable = logicalTable,
+                    Synonyms = List.Distinct(showSynonyms & member[Synonyms]),
+                    IsFilter = isFilter,
+                    SampleValues = member[SampleValues],
+                    IsEnum = member[IsEnum],
+                    Expression = member[Expression],
+                    NativeTypeName = r[data_type]?
+                ]),
 
-        // SHOW SEMANTIC FACTS (Web.Contents caches identical requests)
-        factsQuery = "SHOW SEMANTIC FACTS IN " & qualifiedName,
-        factsRaw = try context[ExecuteMetadataQuery](factsQuery) otherwise
-            let _ = Diagnostics.Trace(TraceLevel.Warning, "GetSemanticViewMetadata/FACTS_FAILED",
-                [Query = factsQuery, View = qualifiedName])
-            in #table({}, {}),
-        facts = Table.Buffer(factsRaw),
-        factRecords = Table.TransformRows(facts, (f) => [
-            ColumnName = f[name]?,
-            ColumnType = f[data_type]?,
-            ColumnKind = KIND_FACT,
-            Description = f[comment]?,
-            Expression = f[expression]?,
-            NativeTypeName = f[data_type]?
-        ]),
+        dimensionRecords = ToColumnRecords(RunShow("DIMENSIONS", "DIMENSIONS"), KIND_DIMENSION),
+        metricRecords = ToColumnRecords(RunShow("METRICS", "METRICS"), KIND_METRIC),
+        factRecords = ToColumnRecords(RunShow("FACTS", "FACTS"), KIND_FACT),
 
         // Combine all metadata
         allMetadata = dimensionRecords & metricRecords & factRecords,
@@ -2020,7 +2090,7 @@ GetSemanticViewMetadata = (context as record, qualifiedName as text) as list =>
         // Resolve duplicate column names (adds _2, _3 suffixes and SourceColumn field)
         resolvedMetadata = ResolveDuplicateColumnNames(allMetadata)
     in
-        resolvedMetadata;
+        [Metadata = resolvedMetadata, ViewMeta = viewMeta];
 
 //
 // ResolveDuplicateColumnNames - Make column names unique by adding numeric suffixes
@@ -2835,6 +2905,34 @@ shared SnowflakeSemanticViews.TestGenerateSQL = (
 shared SnowflakeSemanticViews.TestParseServer = (server as text) as record =>
     ParseSnowflakeServer(server);
 
+// Expose the DESCRIBE parser for the golden-file PQTest cases (TestDescribe-*.query.pq).
+// rowsJson is the JSON array written by tests/tools/capture_describe.py. Returns a
+// stable, serialisable snapshot: members sorted by key, each with its formatted description.
+shared SnowflakeSemanticViews.TestDescribe = (rowsJson as text) as record =>
+    let
+        rows = Table.FromRecords(Json.Document(rowsJson),
+            {"object_kind", "object_name", "parent_entity", "property", "property_value"}, MissingField.UseNull),
+        viewMeta = DescribeParser[ToViewMeta](rows),
+        memberKeys = List.Sort(Record.FieldNames(viewMeta[Members])),
+        members = List.Transform(memberKeys, (k) =>
+            let m = Record.Field(viewMeta[Members], k)
+            in [Key = k] & m & [Description = DescribeParser[FormatMemberDescription](
+                m[Kind], m[Table], m[Comment], {}, m)])
+    in
+        [
+            Comment = viewMeta[Comment],
+            MaxStaleness = viewMeta[MaxStaleness],
+            Capabilities = viewMeta[Capabilities],
+            Tables = viewMeta[Tables],
+            Relationships = viewMeta[Relationships],
+            Members = members,
+            Filters = viewMeta[Filters],
+            Variables = viewMeta[Variables],
+            Imports = viewMeta[Imports],
+            ExtraCount = List.Count(viewMeta[Extras]),
+            Summary = DescribeParser[FormatViewSummary](viewMeta)
+        ];
+
 // Lightweight self-test harness. Run via PQTest or the Power Query SDK
 // evaluation pane: SnowflakeSemanticViews.RunUnitTests()
 // Returns a table of {TestName, Expected, Actual, Pass} so failures are
@@ -2950,6 +3048,65 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
         rcRowCountMap = [a0 = true],
         rcSql = GenerateSemanticViewQuery(obView, {"ORDER_YEAR", "a0"}, rcMetadata, 1000001, null, null, null, null, null, null, null, rcRowCountMap),
 
+        // --- DescribeParser: tolerant parsing (DESCRIBE only enriches; it must never raise) ---
+        dpCols = {"object_kind", "object_name", "parent_entity", "property", "property_value"},
+        dpRows = #table(dpCols, {
+            {null, null, null, "COMMENT", "View comment"},
+            {"TABLE", "ORDERS", null, "PRIMARY_KEY", "[""O_ORDERKEY""]"},
+            {"TABLE", "ORDERS", null, "SYNONYMS", "not json"},
+            {"TABLE", "LINEITEM", null, "PRIMARY_KEY", "[""L_ORDERKEY"",""L_LINENUMBER""]"},
+            {"DIMENSION", "STATUS", "ORDERS", "TABLE", "ORDERS"},
+            {"DIMENSION", "STATUS", "ORDERS", "COMMENT", "Order status"},
+            {"DIMENSION", "STATUS", "ORDERS", "SAMPLE_VALUES", "[""F"",""O"",""P""]"},
+            {"DIMENSION", "STATUS", "ORDERS", "IS_ENUM", "true"},
+            {"DIMENSION", "STATUS", "LINEITEM", "TABLE", "LINEITEM"},
+            {"DIMENSION", "STATUS", "LINEITEM", "COMMENT", "Line status"},
+            {"FACT", "URGENT", "ORDERS", "TABLE", "ORDERS"},
+            {"FACT", "URGENT", "ORDERS", "EXPRESSION", "O_ORDERPRIORITY = '1-URGENT'"},
+            {"FACT", "URGENT", "ORDERS", "LABELS", "[""filter""]"},
+            {"DERIVED_METRIC", "RATIO", null, "EXPRESSION", "AVG(COUNT(X) FIXED DIMENSIONS (Y))"},
+            {"VARIABLE", "TARGET_YEAR", null, "DATA_TYPE", "NUMBER(38,0)"},
+            {"VARIABLE", "MIN_PRICE", null, "DEFAULT_VALUE", "0"},
+            {"FUTURE_KIND", "X", null, "SOMETHING", "1"}
+        }),
+        dpMeta = DescribeParser[ToViewMeta](dpRows),
+        dpOrdersStatus = DescribeParser[GetMember](dpMeta, "DIMENSION", "ORDERS", "STATUS"),
+        dpLineStatus = DescribeParser[GetMember](dpMeta, "DIMENSION", "LINEITEM", "STATUS"),
+        dpRatio = DescribeParser[GetMember](dpMeta, "METRIC", "", "RATIO"),
+        dpOrdersTable = List.First(List.Select(dpMeta[Tables], each [Name] = "ORDERS")),
+        dpRequired = List.First(List.Select(dpMeta[Variables], each [Name] = "TARGET_YEAR")),
+        dpOptional = List.First(List.Select(dpMeta[Variables], each [Name] = "MIN_PRICE")),
+        dpEmpty = DescribeParser[SafeToViewMeta](#table(dpCols, {})),
+        dpWrongShape = DescribeParser[SafeToViewMeta](#table({"x"}, {{1}})),
+        dpNotATable = DescribeParser[SafeToViewMeta](null),
+        dpUpperCase = DescribeParser[ToViewMeta](#table(List.Transform(dpCols, Text.Upper),
+            {{"TABLE", "T", null, "PRIMARY_KEY", "[""K""]"}})),
+
+        // --- DescribeParser: description formatting ---
+        dpStatusDescription = DescribeParser[FormatMemberDescription]("DIMENSION", "ORDERS", null, {"state"}, dpOrdersStatus),
+        dpManyValues = DescribeParser[FromShowRow]("DIMENSION", "T", "C", "c", {}, {}) &
+            [SampleValues = List.Transform({1..15}, Text.From)],
+        dpManyValuesDescription = DescribeParser[FormatMemberDescription]("DIMENSION", "T", "c", {}, dpManyValues),
+        dpLongDescription = DescribeParser[FormatMemberDescription]("METRIC", "T", Text.Repeat("x", 2000), {}, null),
+        dpShowFilter = DescribeParser[FromShowRow]("FACT", "ORDERS", "URGENT", "Urgent only", {}, {"FILTER"}),
+
+        // --- BuildMinimalTableType: descriptions land on the field type as Documentation.FieldDescription ---
+        fdType = BuildMinimalTableType({
+            [ColumnName = "STATUS", ColumnType = "VARCHAR(1)", ColumnKind = KIND_DIMENSION, Description = "[Dimension · ORDERS] Order status"],
+            [ColumnName = "REVENUE", ColumnType = "NUMBER(24,2)", ColumnKind = KIND_METRIC]
+        }),
+        fdFields = Type.RecordFields(Type.TableRow(fdType)),
+        fdStatusMeta = Value.Metadata(fdFields[STATUS][Type]),
+        fdRevenueMeta = Value.Metadata(fdFields[REVENUE][Type]),
+
+        // --- BuildAdbcConnectionString: role and precision options reach the driver ---
+        csBase = [Server = "xy12345.eu-west-2.aws", Warehouse = "WH", TokenType = "PAT", Token = "t", Username = "u"],
+        csDefault = BuildAdbcConnectionString(csBase),
+        csWithOptions = BuildAdbcConnectionString(csBase &
+            [Role = " ANALYST ", UseHighPrecision = true, DateTimePrecision = "microseconds"]),
+        csBlankRole = BuildAdbcConnectionString(csBase & [Role = ""]),
+        qtVersion = Json.Document(BuildQueryTag("SELECT 1"))[Version],
+
         tests = {
             makeCase("ParseServer_AccountName_Account", "myaccount", pAccount[Account]),
             makeCase("ParseServer_AccountName_UrlFormat", "AccountName", pAccount[UrlFormat]),
@@ -3011,7 +3168,57 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
             makeCase("ParseAggregateRecord_RealAggregate_NotMisdetectedAsRowCount", false, parRealAggregateNotMisdetected[IsRowCount]),
 
             makeCase("GenerateSemanticViewQuery_RowCount_UsesCountDimension_NotCountStar", true, Text.Contains(rcSql, "COUNT(""ORDER_YEAR"")")),
-            makeCase("GenerateSemanticViewQuery_RowCount_DoesNotEmitCountStar", false, Text.Contains(rcSql, "COUNT(*)"))
+            makeCase("GenerateSemanticViewQuery_RowCount_DoesNotEmitCountStar", false, Text.Contains(rcSql, "COUNT(*)")),
+
+            makeCase("Describe_ViewComment", "View comment", dpMeta[Comment]),
+            makeCase("Describe_Pk_ParsedFromJson", "O_ORDERKEY", Text.Combine(dpOrdersTable[Pk], ",")),
+            makeCase("Describe_MalformedJson_EmptyList", 0, List.Count(dpOrdersTable[Synonyms])),
+            makeCase("Describe_SameNameTwoTables_Distinct", "Order status|Line status",
+                dpOrdersStatus[Comment] & "|" & dpLineStatus[Comment]),
+            makeCase("Describe_SampleValues", "F,O,P", Text.Combine(dpOrdersStatus[SampleValues], ",")),
+            makeCase("Describe_IsEnum", true, dpOrdersStatus[IsEnum]),
+            makeCase("Describe_FilterLabel", true, DescribeParser[GetMember](dpMeta, "FACT", "ORDERS", "URGENT")[IsFilter]),
+            makeCase("Describe_FilterList", 1, List.Count(dpMeta[Filters])),
+            makeCase("Describe_DerivedMetric_KeyedWithoutTable", true, dpRatio <> null and dpRatio[IsDerived]),
+            makeCase("Describe_DerivedMetric_Lod", true, dpRatio[IsLod]),
+            makeCase("Describe_Variable_NoDefaultIsRequired", true, dpRequired[Required]),
+            makeCase("Describe_Variable_DefaultIsOptional", false, dpOptional[Required]),
+            makeCase("Describe_Capabilities_RequiredVariables", true, dpMeta[Capabilities][RequiredVariables]),
+            makeCase("Describe_UnknownKind_GoesToExtras", 1, List.Count(dpMeta[Extras])),
+            makeCase("Describe_Empty_DescribeTrue", true, dpEmpty[Capabilities][Describe]),
+            makeCase("Describe_WrongShape_NoError", 0, List.Count(dpWrongShape[Tables])),
+            makeCase("Describe_NotATable_EmptyViewMeta", false, dpNotATable[Capabilities][Describe]),
+            makeCase("Describe_UpperCaseColumns_Normalised", "K", Text.Combine(dpUpperCase[Tables]{0}[Pk], ",")),
+
+            makeCase("Description_Format",
+                "[Dimension · ORDERS] Order status · Synonyms: state · Values (complete): F, O, P", dpStatusDescription),
+            makeCase("Description_AtMostTenValues", true,
+                Text.Contains(dpManyValuesDescription, "Values: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …")),
+            makeCase("Description_Truncated", DescribeParser[MAX_DESCRIPTION_LENGTH], Text.Length(dpLongDescription)),
+            makeCase("Description_ShowLabelMakesFilter", true,
+                Text.StartsWith(DescribeParser[FormatMemberDescription]("FACT", "ORDERS", "Urgent only", {}, dpShowFilter), "[Filter · ORDERS]")),
+            makeCase("Description_DerivedMetricLabel", "[Metric · derived]",
+                DescribeParser[FormatMemberDescription]("METRIC", "", null, {}, dpRatio & [Expression = null])),
+
+            makeCase("TableType_FieldDescriptionAttached", "[Dimension · ORDERS] Order status",
+                fdStatusMeta[Documentation.FieldDescription]?),
+            makeCase("TableType_NoDescription_NoMeta", false, Record.HasFields(fdRevenueMeta, "Documentation.FieldDescription")),
+            makeCase("TableType_DescribedTypeKept", true, Type.Is(fdFields[STATUS][Type], type nullable text)),
+
+            makeCase("Adbc_Role_DefaultOmitted", false, Record.HasFields(csDefault, "adbc.snowflake.sql.role")),
+            makeCase("Adbc_Role_Passed", "ANALYST", Record.FieldOrDefault(csWithOptions, "adbc.snowflake.sql.role", null)),
+            makeCase("Adbc_Role_BlankOmitted", false, Record.HasFields(csBlankRole, "adbc.snowflake.sql.role")),
+            makeCase("Adbc_HighPrecision_DefaultFalse", "false",
+                Record.Field(csDefault, "adbc.snowflake.sql.client_option.use_high_precision")),
+            makeCase("Adbc_HighPrecision_Passed", "true",
+                Record.Field(csWithOptions, "adbc.snowflake.sql.client_option.use_high_precision")),
+            makeCase("Adbc_TimestampPrecision_DefaultNanoseconds", "nanoseconds",
+                Record.Field(csDefault, "adbc.snowflake.sql.client_option.max_timestamp_precision")),
+            makeCase("Adbc_TimestampPrecision_Passed", "microseconds",
+                Record.Field(csWithOptions, "adbc.snowflake.sql.client_option.max_timestamp_precision")),
+            makeCase("Adbc_AppName_UsesVersionConstant", "[ADBC] SnowflakeSemanticViews v" & CONNECTOR_VERSION,
+                Record.Field(csDefault, "adbc.snowflake.sql.client_option.app_name")),
+            makeCase("QueryTag_UsesVersionConstant", CONNECTOR_VERSION, qtVersion)
         }
     in
         Table.FromRecords(tests, {"TestName", "Expected", "Actual", "Pass"});
@@ -3022,7 +3229,7 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
 SnowflakeSemanticViews.Publish = [
     Beta = true,
     Category = "Database",
-        ButtonText = {"Snowflake Semantic Views", "Connect to Snowflake Semantic Views. Authored By Alex Ross, Principal Solution Engineer at Snowflake. V3.3.2"},
+        ButtonText = {"Snowflake Semantic Views", "Connect to Snowflake Semantic Views. Authored By Alex Ross, Principal Solution Engineer at Snowflake. V" & CONNECTOR_VERSION},
     LearnMoreUrl = "https://docs.snowflake.com/en/user-guide/views-semantic",
     SupportsDirectQuery = true,
     SourceImage = SnowflakeSemanticViews.Icons,
@@ -3166,7 +3373,7 @@ BuildQueryTag = (sql as text) as text =>
     in
         Text.FromBinary(Json.FromValue([
             Connector = "SnowflakeSemanticViews",
-            Version = "3.0",
+            Version = CONNECTOR_VERSION,
             QueryType = queryType,
             ActivityId = activityId,
             Transport = "ADBC"
@@ -3250,6 +3457,14 @@ ParseSnowflakeServer = (server as text) as record =>
     in
         result;
 
+// Role and precision options copied from a navigation context into an ADBC context
+AdbcSessionOptions = (context as record) as record =>
+    [
+        Role = context[Role]?,
+        UseHighPrecision = context[UseHighPrecision]?,
+        DateTimePrecision = context[DateTimePrecision]?
+    ];
+
 // Build ADBC connection string (shared by both connection modes)
 // v3.2.0: Added PrivateLink support via ParseSnowflakeServer
 BuildAdbcConnectionString = (context as record) as record =>
@@ -3276,7 +3491,7 @@ BuildAdbcConnectionString = (context as record) as record =>
         // Server-side query timeout is controlled via STATEMENT_TIMEOUT_IN_SECONDS in pre-SQL
         // Application name for Snowflake tracking
         // Must start with "[ADBC]" or driver prepends unwanted text
-        appName = "[ADBC] SnowflakeSemanticViews v3.3.2",
+        appName = "[ADBC] SnowflakeSemanticViews v" & CONNECTOR_VERSION,
 
         // Base connection string options
         baseConnectionString = [
@@ -3286,14 +3501,20 @@ BuildAdbcConnectionString = (context as record) as record =>
             #"adbc.snowflake.sql.client_option.client_timeout" = commandTimeoutStr,
             #"adbc.snowflake.sql.client_option.request_timeout" = commandTimeoutStr,
             #"adbc.snowflake.sql.client_option.login_timeout" = connectionTimeoutStr,
-            // Use low precision mode (Double) to avoid decimal overflow with large NUMBER types
-            #"adbc.snowflake.sql.client_option.use_high_precision" = "false",
+            // Low precision (Double/Int64) by default to avoid decimal overflow with large NUMBER types
+            #"adbc.snowflake.sql.client_option.use_high_precision" =
+                if context[UseHighPrecision]? = true then "true" else "false",
             // Application name for Snowflake query history tracking
             #"adbc.snowflake.sql.client_option.app_name" = appName,
-            // Datetime precision - "nanoseconds" for full precision
-            #"adbc.snowflake.sql.client_option.max_timestamp_precision" = "nanoseconds"
-            // Note: Role (adbc.snowflake.sql.role) not implemented - would require UI parameter
+            // Datetime precision - "nanoseconds" unless the user asked for microseconds
+            #"adbc.snowflake.sql.client_option.max_timestamp_precision" =
+                if context[DateTimePrecision]? = "microseconds" then "microseconds" else "nanoseconds"
         ],
+
+        // Role from the connector's optional Role parameter (empty = the user's default role)
+        roleOptions = if context[Role]? <> null and Text.Trim(context[Role]) <> "" then
+            [#"adbc.snowflake.sql.role" = Text.Trim(context[Role])]
+        else [],
 
         // v3.2.0: Set uri.host for any format where the hostname is more than account.snowflakecomputing.com
         // This ensures the ADBC Go driver uses the full hostname (with region/privatelink) instead of
@@ -3303,7 +3524,7 @@ BuildAdbcConnectionString = (context as record) as record =>
         else [],
 
         // Combine all options
-        connectionString = baseConnectionString & hostOptions & authConfig
+        connectionString = baseConnectionString & roleOptions & hostOptions & authConfig
     in
         connectionString;
 
@@ -3396,7 +3617,7 @@ ExecuteQueryViaADBC_KeyPair = (context as record, sql as text) as table =>
             Passphrase = context[Passphrase],
             CommandTimeout = context[CommandTimeout]? ?? DEFAULT_COMMAND_TIMEOUT,
             ConnectionTimeout = context[ConnectionTimeout]? ?? DEFAULT_CONNECTION_TIMEOUT
-        ]
+        ] & AdbcSessionOptions(context)
     in
         ExecuteQueryViaADBC(unifiedContext, sql);
 
@@ -3421,7 +3642,7 @@ ExecuteMetadataQuery = (context as record, sql as text) as table =>
                 Passphrase = context[Passphrase],
                 CommandTimeout = context[CommandTimeout]? ?? DEFAULT_COMMAND_TIMEOUT,
                 ConnectionTimeout = context[ConnectionTimeout]? ?? DEFAULT_CONNECTION_TIMEOUT
-            ]
+            ] & AdbcSessionOptions(context)
         else
             // PAT or OAuth
             [
@@ -3432,7 +3653,7 @@ ExecuteMetadataQuery = (context as record, sql as text) as table =>
                 Username = context[Username],  // Required for PAT auth_snowflake
                 CommandTimeout = context[CommandTimeout]? ?? DEFAULT_COMMAND_TIMEOUT,
                 ConnectionTimeout = context[ConnectionTimeout]? ?? DEFAULT_CONNECTION_TIMEOUT
-            ],
+            ] & AdbcSessionOptions(context),
 
         // Execute via ADBC
         tableResult = ExecuteQueryViaADBC(adbcContext, sql)

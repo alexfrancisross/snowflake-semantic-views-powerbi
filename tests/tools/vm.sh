@@ -20,7 +20,7 @@ ps() { prlctl exec "$VM" --current-user powershell -NoProfile -ExecutionPolicy B
 sync() {
   # robocopy exit codes below 8 mean success. Keep test results and the PQTest credential
   # cache in the VM copy (/XD and /XF), and don't copy the Mac venv or git objects.
-  ps "robocopy '$SRC' '$DST' /MIR /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /XD .git .venv __pycache__ .pytest_cache .ruff_cache results output .pbi /XF *.cred.json .env | Out-Null; if (\$LASTEXITCODE -ge 8) { throw \"robocopy failed: \$LASTEXITCODE\" }; exit 0"
+  ps "robocopy '$SRC' '$DST' /MIR /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /XD .git .venv __pycache__ .pytest_cache .ruff_cache results output .pbi /XF *.cred.json .env *.mez *.msi | Out-Null; if (\$LASTEXITCODE -ge 8) { throw \"robocopy failed: \$LASTEXITCODE\" }; exit 0"
 }
 
 pull_snapshots() {
