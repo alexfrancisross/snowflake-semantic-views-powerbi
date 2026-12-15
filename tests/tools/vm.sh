@@ -6,6 +6,8 @@
 #   tests/tools/vm.sh sync                      # mirror only
 #   tests/tools/vm.sh run '<powershell>'        # mirror, then run in the repo copy
 #   tests/tools/vm.sh exec '<powershell>'       # run without mirroring
+#   tests/tools/vm.sh run-log '<powershell>'    # mirror, run with output to a VM log file, print it
+#                                               # (prlctl exec can drop the output of long runs)
 #   tests/tools/vm.sh pull-snapshots            # copy regenerated .pqout files back to the Mac
 #
 # --current-user matters: plain prlctl exec runs as SYSTEM, which can't see Z:.
@@ -20,7 +22,7 @@ ps() { prlctl exec "$VM" --current-user powershell -NoProfile -ExecutionPolicy B
 sync() {
   # robocopy exit codes below 8 mean success. Keep test results and the PQTest credential
   # cache in the VM copy (/XD and /XF), and don't copy the Mac venv or git objects.
-  ps "robocopy '$SRC' '$DST' /MIR /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /XD .git .venv __pycache__ .pytest_cache .ruff_cache results output .pbi /XF *.cred.json .env *.mez *.msi | Out-Null; if (\$LASTEXITCODE -ge 8) { throw \"robocopy failed: \$LASTEXITCODE\" }; exit 0"
+  ps "robocopy '$SRC' '$DST' /MIR /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /XD .git .venv node_modules __pycache__ .pytest_cache .ruff_cache results output .pbi /XF *.cred.json .env *.mez *.msi | Out-Null; if (\$LASTEXITCODE -ge 8) { throw \"robocopy failed: \$LASTEXITCODE\" }; exit 0"
 }
 
 pull_snapshots() {
@@ -31,6 +33,11 @@ case "${1:-}" in
   sync) sync ;;
   run) sync; ps "Set-Location '$DST'; $2" ;;
   exec) ps "$2" ;;
+  run-log)
+    sync
+    log="$DST\tests\pqtest\results\vm-run.log"
+    ps "Set-Location '$DST'; New-Item -ItemType Directory -Force tests\pqtest\results | Out-Null; & { $2 } *> '$log'; exit 0" || true
+    ps "Get-Content '$log'" ;;
   pull-snapshots) pull_snapshots ;;
   *) echo "usage: $0 {sync|run <ps>|exec <ps>|pull-snapshots}" >&2; exit 2 ;;
 esac

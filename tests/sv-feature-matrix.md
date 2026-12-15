@@ -67,7 +67,7 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
 | Variable values: types and escaping | `NUMBER`, `'...'::DATE` and `DATE '...'`, `'O''Brien'`, `TRUE/FALSE` and `NULL` all work. Variables also work inside `WHERE`. | Inline escaped literals through `FormatSqlValue` |
 | Missing required variable | **010930** `No value provided for variable 'X', and no default value is defined.` in both paths | Check before execution in the connector and raise a clear error. If the error does reach Snowflake, map 010930. |
 | Dimension-only query on a view with a required variable | Works (the variable is only referenced by a metric) | Navigation and the preview's dimension probe don't fail |
-| Grain or "not related" errors | **None found.** For every metric in `SV_LINEITEM_DETAIL`, `SV_SUPPLY_CHAIN`, `SV_CUSTOMER_ORDERS`, `SV_V2_ORDERS` and `SV_V2_LOD`, `FOR METRIC` lists every dimension, and `CUSTOMER_COUNT` by `ORDER_STATUS` (a many-side dimension) returns rows. | 1c is still worth doing for views that do raise it, but it is rarer than assumed. Keep the explanation generic and key it on `FOR METRIC`. |
+| Grain or "not related" errors | **None found**, even for a coarse metric split by a finer dimension (ORDERS.ORDER_COUNT by LINEITEM.SHIP_MODE returns per-ship-mode order counts). For every metric in `SV_LINEITEM_DETAIL`, `SV_SUPPLY_CHAIN`, `SV_CUSTOMER_ORDERS`, `SV_V2_ORDERS` and `SV_V2_LOD`, `FOR METRIC` lists every dimension, and `CUSTOMER_COUNT` by `ORDER_STATUS` (a many-side dimension) returns rows. | 1c is still worth doing for views that do raise it, but it is rarer than assumed. Keep the explanation generic and key it on `FOR METRIC`. |
 | README "preview errors on complex views" | **No longer reproduce.** The connector-style all-columns query (`dims + facts + AGG(metrics) GROUP BY dims`) succeeds on `SV_SUPPLY_CHAIN` and `SV_LINEITEM_DETAIL`. | Re-check in the Desktop Navigator on the VM, then update the README limitation. |
 | `SELECT *` on a view with metrics | 010236 (`... in FACTS clause must be one of the following types: (DIMENSION, FACT)`) | The connector never emits `SELECT *`. Map 010236 to a helpful message in case it appears. |
 | IMPORTS through standard SQL and `SEMANTIC_VIEW()` | Both work with bare or entity-qualified member names | No qualification change needed |
@@ -75,6 +75,8 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
 | LOD, semi-additive, range, `USING`, many-to-many, derived metrics, materialized view through standard SQL | All work, and the results match hand checks (for example closing balance EUROPE 2300 = 1500 + 800; M:M targets AUTOMOBILE 150 = 100 + 50) | Regression tests only |
 | Private fact queried by name | 000904 invalid identifier | It never appears in SHOW, so this can't come from the connector |
 | Row-count shape `COUNT("dim")` on a filter view | Works | No change |
+| Plain aggregates on dimensions and facts (`MIN/MAX/SUM/AVG/COUNT/COUNT(DISTINCT)` next to `AGG(metric)`) | Work in standard SQL | OnGroup emits them instead of substituting a metric by position (the old fallback returned wrong totals) |
+| Aggregates M can't express (e.g. `List.Product`) | Power Query never calls `OnGroup`; it evaluates locally over the all-columns query | Not interceptable by the connector; in DirectQuery the visual fails to fold. Documented limitation. |
 
 ## Preview availability on the test account
 

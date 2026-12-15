@@ -1,0 +1,8 @@
+{
+  "name": "mlint",
+  "private": true,
+  "description": "Syntax check for the connector's Power Query M files",
+  "dependencies": {
+    "@microsoft/powerquery-parser": "6.1.0"
+  }
+}

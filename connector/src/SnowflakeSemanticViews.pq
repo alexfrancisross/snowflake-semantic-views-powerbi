@@ -289,6 +289,26 @@ StatisticalFunctionMapping = [
     #"List.Median" = "MEDIAN"
 ];
 
+// Plain aggregates Power BI applies to a dimension or fact column (e.g. MIN/MAX of a date
+// for a slicer range, SUM of a fact). Snowflake accepts these directly on dimensions and
+// facts in standard SQL against a semantic view, alongside AGG(metric).
+AdHocAggregateMapping = [
+    #"List.Sum" = "SUM",
+    #"List.Min" = "MIN",
+    #"List.Max" = "MAX",
+    #"List.Average" = "AVG",
+    #"List.NonNullCount" = "COUNT"
+];
+
+// Probe values that give a different result for each aggregate in AdHocAggregateMapping:
+// SUM 18, MIN 1, MAX 8, AVG 3.6, COUNT (non-null) 5, distinct count 4 (List.Distinct keeps null)
+AdHocAggregateProbeValues = {1, 3, 3, 3, 8, null};
+AdHocAggregateProbeResults = {{18, "SUM"}, {1, "MIN"}, {8, "MAX"}, {3.6, "AVG"}, {5, "COUNT"}, {4, "COUNT_DISTINCT"}};
+
+// SQL aggregates whose result has the column's own type (MIN/MAX of a date stays a date)
+TYPE_PRESERVING_AGGREGATES = {"MIN", "MAX"};
+COUNT_AGGREGATES = {"COUNT"};
+
 //
 // Function Type Definition
 // Server and Warehouse are REQUIRED - this ensures Power BI shows the
@@ -499,6 +519,14 @@ SnowflakeSemanticViewsImpl = (
                                             // Check if this is a COUNTROWS column (returns integer)
                                             isRowCount = Record.HasFields(rowCountMap, colName),
 
+                                            // Aggregates over a column: COUNT/COUNT(DISTINCT) return integers,
+                                            // MIN/MAX keep the column's type, SUM/AVG/STDDEV return numbers
+                                            distinctCountMap = state[DistinctCountMap]? ?? [],
+                                            statisticalFuncMap = state[StatisticalFuncMap]? ?? [],
+                                            sqlAggregate = Record.FieldOrDefault(statisticalFuncMap, colName, null),
+                                            isCountAggregate = Record.HasFields(distinctCountMap, colName)
+                                                or List.Contains(COUNT_AGGREGATES, sqlAggregate),
+
                                             // Check if this is an alias (a0, a1, etc.) via AliasMap
                                             realColName = if Record.HasFields(aliasMap, colName) then
                                                 Record.Field(aliasMap, colName)
@@ -508,10 +536,15 @@ SnowflakeSemanticViewsImpl = (
                                             // Look up metadata using the REAL column name
                                             matches = List.Select(state[Metadata], each [ColumnName] = realColName),
 
-                                            result = if isRowCount then
+                                            result = if isRowCount or isCountAggregate then
                                                 // COUNTROWS returns integer - use INT64 type and ROW_COUNT kind
                                                 // ROW_COUNT kind triggers Int64.Type in BuildMinimalTableType (not floating-point number)
                                                 [ColumnName = colName, ColumnType = "INT64", ColumnKind = KIND_ROW_COUNT]
+                                            else if sqlAggregate <> null and not List.IsEmpty(matches)
+                                                and not List.Contains(TYPE_PRESERVING_AGGREGATES, sqlAggregate)
+                                                and List.First(matches)[ColumnKind] <> KIND_METRIC then
+                                                // SUM/AVG/STDDEV over a dimension or fact: a number
+                                                [ColumnName = colName, ColumnType = "NUMBER(38,6)", ColumnKind = KIND_METRIC]
                                             else if List.IsEmpty(matches) then
                                                 // Column not found - if it looks like an alias (a0-a9), treat as METRIC
                                                 if Text.StartsWith(colName, "a") and Text.Length(colName) <= 3 then
@@ -710,8 +743,14 @@ SnowflakeSemanticViewsImpl = (
                                     // LIMIT is already inside innerSQL, no need for outer LIMIT
                                     finalSQL = Diagnostics.LogValue("GetRows/FINAL_SQL", "SELECT * FROM (" & innerSQL & ") AS " & EscapeIdentifier("_")),
 
-                                    // Execute SQL and get raw result
-                                    rawResult = state[Context][ExecuteQueryInternal](finalSQL),
+                                    // Execute SQL and get raw result. Known Snowflake errors (grain, missing
+                                    // variable, suspended warehouse, expired OAuth) are rewritten to say
+                                    // what to change.
+                                    rawAttempt = try state[Context][ExecuteQueryInternal](finalSQL),
+                                    rawResult = if rawAttempt[HasError] then
+                                        ExplainQueryError(state, selectedColumns, rawAttempt[Error])
+                                    else
+                                        rawAttempt[Value],
 
                                     // ADBC returns properly typed Arrow data directly
                                     // No manual type conversion needed
@@ -820,8 +859,9 @@ SnowflakeSemanticViewsImpl = (
                                         if List.Count(aggregatesLogged) > 0 then aggregatesLogged{0} else null),
 
                                     // Use shared ParseAggregateRecord for consistent parsing
+                                    allColumnNamesForExtraction = List.Transform(state[Metadata], each [ColumnName]),
                                     aggregateDetails = List.Transform(aggregatesLogged, (agg) =>
-                                        ParseAggregateRecord(agg, allMetricNamesForExtraction)),
+                                        ParseAggregateRecord(agg, allMetricNamesForExtraction, allColumnNamesForExtraction)),
                                     _logDetails = Diagnostics.LogValue("OnGroup/AggregateDetails", aggregateDetails),
 
                                     // Get all metrics from metadata
@@ -851,42 +891,40 @@ SnowflakeSemanticViewsImpl = (
                                     aggregateAliases = List.Transform(aggregatesLogged, each Record.FieldOrDefault(_, "Name", "")),
                                     _logAliases = Diagnostics.LogValue("OnGroup/AggregateAliases", aggregateAliases),
 
-                                    // Metrics for position-based fallback (only used when extraction fails)
-                                    metricsToUse = if List.IsEmpty(selectedMetrics) then allMetricNames else selectedMetrics,
-                                    numMetrics = List.Count(metricsToUse),
+                                    // An aggregate whose column couldn't be extracted is only mapped when the
+                                    // answer is certain: exactly one metric was selected and it is the only
+                                    // column aggregate. Anything else raises a folding error below rather than
+                                    // guessing a metric by position (which gave wrong numbers or grain errors).
+                                    columnAggregateCount = List.Count(List.Select(aggregateDetails, each not [IsRowCount])),
+                                    soleSelectedMetric = if List.Count(selectedMetrics) = 1 and columnAggregateCount = 1
+                                        then selectedMetrics{0} else null,
 
-                                    allAggregatesMapped = List.Transform(
-                                        List.Positions(aggregateDetails),
-                                        (idx) =>
-                                            let
-                                                detail = aggregateDetails{idx},
-                                                alias = detail[Name],
-                                                // Column now comes from either direct field OR extracted from Function
-                                                extractedColumn = detail[Column],
-                                                // Check if extracted column is a valid metric
-                                                isValidMetric = extractedColumn <> null and List.Contains(allMetricNames, extractedColumn),
-
-                                                // FIX: Allow fallback even when OnSelectColumns wasn't called
-                                                // Power BI may call OnGroup directly without OnSelectColumns for DirectQuery
-                                                // In that case, use position-based mapping to all metrics
-                                                metricIdx = if numMetrics > 0 then Number.Mod(idx, numMetrics) else 0,
-                                                fallbackMetric = if numMetrics > 0 then
-                                                    metricsToUse{metricIdx}
-                                                else
-                                                    null,
-
-                                                // Priority: extracted column > fallback
-                                                mappedMetric = if isValidMetric then extractedColumn else fallbackMetric
-                                            in
-                                                [
-                                                    Alias = alias,
-                                                    Column = if detail[IsRowCount] then null else mappedMetric,  // COUNTROWS has no column
-                                                    ExtractedColumn = extractedColumn,  // For debugging
-                                                    IsDistinctCount = detail[IsDistinctCount],
-                                                    IsRowCount = detail[IsRowCount],
-                                                    IsStatistical = detail[IsStatistical],
-                                                    StatisticalSqlFunc = detail[StatisticalSqlFunc]
-                                                ]
+                                    allAggregatesMapped = List.Transform(aggregateDetails, (detail) =>
+                                        let
+                                            alias = detail[Name],
+                                            // Column now comes from either direct field OR extracted from Function
+                                            extractedColumn = detail[Column],
+                                            isMetric = extractedColumn <> null and List.Contains(allMetricNames, extractedColumn),
+                                            // A dimension or fact is valid when we know which SQL aggregate to apply
+                                            isAggregatedColumn = extractedColumn <> null and not isMetric
+                                                and List.Contains(allColumnNamesForExtraction, extractedColumn)
+                                                and (detail[IsDistinctCount] or detail[IsStatistical] or detail[AdHocSqlFunc] <> null),
+                                            mappedColumn = if detail[IsRowCount] then null
+                                                else if isMetric or isAggregatedColumn then extractedColumn
+                                                else if extractedColumn = null then soleSelectedMetric
+                                                else null,
+                                            statisticalSqlFunc = if isAggregatedColumn and detail[AdHocSqlFunc] <> null
+                                                then detail[AdHocSqlFunc] else detail[StatisticalSqlFunc]
+                                        in
+                                            [
+                                                Alias = alias,
+                                                Column = mappedColumn,  // COUNTROWS has no column
+                                                ExtractedColumn = extractedColumn,  // For debugging and the error message
+                                                IsDistinctCount = detail[IsDistinctCount],
+                                                IsRowCount = detail[IsRowCount],
+                                                IsStatistical = statisticalSqlFunc <> null,
+                                                StatisticalSqlFunc = statisticalSqlFunc
+                                            ]
                                     ),
                                     _logMapped = Diagnostics.LogValue("OnGroup/MappedAggregates", allAggregatesMapped),
 
@@ -919,9 +957,19 @@ SnowflakeSemanticViewsImpl = (
                                         RowCountMap = rowCountMap,
                                         IsGrouped = true,  // Track that OnGroup was called
                                         GroupByKeys = cleanKeys  // Store dimensions for GROUP BY (prefix-stripped)
-                                    ]
+                                    ],
+                                    unmapped = List.Select(allAggregatesMapped, each [Column] = null and not [IsRowCount])
                                 in
-                                    if List.IsEmpty(validAggregates) and not List.IsEmpty(aggregates) then error Error.Record(ERROR_EXPRESSION, "Cannot map aggregates - folding disabled") else @View(newState),
+                                    // Expression.Error, not a folding error: a folding error makes the engine
+                                    // evaluate the group locally over fact-grain rows, which gives wrong totals
+                                    if not List.IsEmpty(unmapped) then
+                                        error Error.Record(ERROR_EXPRESSION,
+                                            "This aggregation can't be sent to the semantic view: " &
+                                            Text.Combine(List.Transform(unmapped, each
+                                                (if [ExtractedColumn] = null then [Alias] else [ExtractedColumn])), ", ") &
+                                            ". Use the view's metrics, or SUM/MIN/MAX/AVERAGE/COUNT/DISTINCTCOUNT on a dimension or fact.",
+                                            [Aggregates = List.Transform(unmapped, each [Alias])])
+                                    else @View(newState),
 
                             OnSort = (order as list) as table =>
                                 let _ = Diagnostics.LogValue("OnSort/Order", order)
@@ -1583,6 +1631,74 @@ SnowflakeSemanticViewsImpl = (
     in
         BuildCustomNavigation();
 
+// =============================================================================
+// QUERY ERROR EXPLANATIONS
+// =============================================================================
+// Snowflake error text for a dimension that can't be used with a metric (the metric is
+// defined at a coarser grain, or the tables aren't related)
+IsGrainError = (message as text) as logical =>
+    let lower = Text.Lower(message)
+    in Text.Contains(message, "010956") or Text.Contains(lower, "granularity")
+        or Text.Contains(lower, "not related") or Text.Contains(lower, "cannot be used with metric");
+
+// metricDimensions: list of [Metric, Dimensions] from SHOW SEMANTIC DIMENSIONS ... FOR METRIC
+// selectedDimensions: the dimensions in the query
+FormatGrainError = (metricDimensions as list, selectedDimensions as list) as text =>
+    let
+        conflicts = List.Select(List.Transform(metricDimensions, (m) => [
+            Metric = m[Metric],
+            Allowed = m[Dimensions],
+            Blocked = List.Select(selectedDimensions, (d) => not List.Contains(m[Dimensions], d))
+        ]), each not List.IsEmpty([Blocked])),
+        describe = (c) => "metric " & c[Metric] & " can't be split by " & Text.Combine(c[Blocked], ", ")
+            & (if List.IsEmpty(c[Allowed]) then "" else " (it works with: " & Text.Combine(List.FirstN(c[Allowed], 20), ", ")
+                & (if List.Count(c[Allowed]) > 20 then ", …" else "") & ")")
+    in
+        if List.IsEmpty(conflicts) then
+            "Snowflake can't combine these fields in one query: a metric is defined at a coarser level than one of the dimensions. Remove a dimension or metric from the visual."
+        else
+            "Snowflake can't combine these fields: " & Text.Combine(List.Transform(conflicts, describe), "; ")
+                & ". Remove the dimension from the visual, or use a metric defined at that level.";
+
+// Rewrites a failed semantic view query's error into one that says what to change.
+// Anything unrecognised is re-raised unchanged.
+ExplainQueryError = (state as record, selectedColumns as list, err as record) as any =>
+    let
+        message = Text.From(err[Message]? ?? ""),
+        context = state[Context],
+        metadata = state[Metadata],
+        byName = (name) => List.First(List.Select(metadata, each [ColumnName] = name), null),
+        selectedMeta = List.RemoveNulls(List.Transform(selectedColumns, (c) =>
+            byName(Record.FieldOrDefault(state[AliasMap]? ?? [], c, c)))),
+        sourceName = (m) => Record.FieldOrDefault(m, "SourceColumn", m[ColumnName]),
+        selectedMetrics = List.Distinct(List.Transform(List.Select(selectedMeta, each [ColumnKind] = KIND_METRIC), sourceName)),
+        selectedDimensions = List.Distinct(List.Transform(List.Select(selectedMeta, each [ColumnKind] = KIND_DIMENSION), sourceName)),
+
+        grainError = () =>
+            let
+                // One FOR METRIC lookup per selected metric (the dimensions it can be used with)
+                lookups = List.Transform(selectedMetrics, (m) =>
+                    let rows = try context[ExecuteMetadataQuery]("SHOW SEMANTIC DIMENSIONS IN " & state[QualifiedName]
+                        & " FOR METRIC " & EscapeIdentifier(m)) otherwise null
+                    in if rows = null then null
+                        else [Metric = m, Dimensions = List.Transform(Table.ToRecords(rows), each [name]?)]),
+                explanation = FormatGrainError(List.RemoveNulls(lookups), selectedDimensions)
+            in
+                error Error.Record(ERROR_DATA_SOURCE, explanation,
+                    [SnowflakeMessage = message, Metrics = selectedMetrics, Dimensions = selectedDimensions]),
+
+        missingVariable = () =>
+            error Error.Record(ERROR_DATA_SOURCE,
+                "This semantic view needs a value for a variable that has no default: " & message
+                    & " Open the view's ""(parameters)"" item in the Navigator and set the variable.",
+                [SnowflakeMessage = message])
+    in
+        if IsGrainError(message) then grainError()
+        else if Text.Contains(message, "010930") or Text.Contains(Text.Lower(message), "no value provided for variable") then missingVariable()
+        else if ErrorHandling[IsWarehouseSuspendedError](message) then ErrorHandling[HandleWarehouseError](err, context[Warehouse]? ?? "")
+        else if ErrorHandling[IsOAuthExpiredError](err) then ErrorHandling[HandleOAuthError](err, true)
+        else error err;
+
 //
 // Map Snowflake Type to M Type
 //
@@ -1745,7 +1861,7 @@ ExtractColumnFromRowExpr = (expr as nullable record) as nullable text =>
 
 // Extract column name from aggregate Function expression using RowExpression.From()
 // Power BI's SqlExpression.ToExpression pathway embeds column in Function: (row) => List.Sum(row[t0.TOTAL_REVENUE])
-ExtractColumnFromFunction = (func as nullable function, metricNames as list) as nullable text =>
+ExtractColumnFromFunction = (func as nullable function, validNames as list) as nullable text =>
     if func = null then null
     else
         let
@@ -1753,14 +1869,36 @@ ExtractColumnFromFunction = (func as nullable function, metricNames as list) as 
             rowExpr = try RowExpression.From(func) otherwise null,
             // Extract column name from AST
             extractedCol = ExtractColumnFromRowExpr(rowExpr),
-            // Validate it's a known metric
-            isValidMetric = extractedCol <> null and List.Contains(metricNames, extractedCol)
+            // Validate it's a known column
+            isValid = extractedCol <> null and List.Contains(validNames, extractedCol)
         in
-            if isValidMetric then extractedCol else null;
+            if isValid then extractedCol else null;
+
+// Identify a plain aggregate (SUM/MIN/MAX/AVG/COUNT) over a single column: by function name
+// when Power BI passes the library function, otherwise by running the aggregate against a
+// probe table whose values give a distinct answer per aggregate. Returns the SQL function
+// name, or null when it isn't one of these.
+IdentifyAdHocAggregate = (aggFunction as any, funcName as nullable text, columnNames as list) as nullable text =>
+    if funcName <> null and Record.HasFields(AdHocAggregateMapping, funcName) then
+        Record.Field(AdHocAggregateMapping, funcName)
+    else if not (aggFunction is function) or List.IsEmpty(columnNames) then
+        null
+    else
+        let
+            names = List.Distinct(columnNames),
+            probeTable = Table.FromColumns(List.Transform(names, each AdHocAggregateProbeValues), names),
+            result = try aggFunction(probeTable) otherwise null,
+            matches = if result is number then
+                List.Select(AdHocAggregateProbeResults, each Number.Abs(_{0} - result) < 0.000001)
+            else {}
+        in
+            if List.Count(matches) = 1 then matches{0}{1} else null;
 
 // Parse a single aggregate record from Power BI's OnGroup callback
-// Returns: [Name, Column, Function, IsDistinctCount, IsRowCount, IsStatistical, StatisticalSqlFunc]
-ParseAggregateRecord = (agg as record, allMetricNames as list) as record =>
+// allColumnNames (optional): every column in the view, so aggregates over dimensions and
+// facts are recognised too, not just metrics
+// Returns: [Name, Column, Function, IsDistinctCount, IsRowCount, IsStatistical, StatisticalSqlFunc, AdHocSqlFunc]
+ParseAggregateRecord = (agg as record, allMetricNames as list, optional allColumnNames as list) as record =>
     let
         aggName = Record.FieldOrDefault(agg, "Name", ""),
         rawColumn = Record.FieldOrDefault(agg, "Column", null),
@@ -1776,8 +1914,9 @@ ParseAggregateRecord = (agg as record, allMetricNames as list) as record =>
         argColumn = try StripTablePrefix(aggArguments{0}[Column]) otherwise null,
 
         // If Column is null, extract from Function expression
+        validColumnNames = if allColumnNames <> null then allColumnNames else allMetricNames,
         functionExtractedColumn = if aggColumn = null then
-            ExtractColumnFromFunction(aggFunction, allMetricNames)
+            ExtractColumnFromFunction(aggFunction, validColumnNames)
         else null,
 
         // Priority: Column > Arguments > Expression > Function extraction
@@ -1818,16 +1957,27 @@ ParseAggregateRecord = (agg as record, allMetricNames as list) as record =>
         probeResult = if aggFunction is function then try aggFunction(rowCountProbeTable) otherwise null else null,
         isRowCountByProbe = probeResult = 3,
 
-        isRowCount = (aggFunction = Table.RowCount) or (funcName = "Table.RowCount") or isRowCountByProbe
+        isRowCount = (aggFunction = Table.RowCount) or (funcName = "Table.RowCount") or isRowCountByProbe,
+
+        // Plain aggregate over a dimension or fact (metrics always use AGG())
+        resultColumn = if isDistinctCount then distinctCountColumn else finalColumn,
+        isMetricColumn = resultColumn <> null and List.Contains(allMetricNames, resultColumn),
+        identifiedAggregate = if isRowCount or isDistinctCount or isStatistical or resultColumn = null or isMetricColumn then null
+            else IdentifyAdHocAggregate(aggFunction, funcName, List.RemoveNulls({rawColumn, resultColumn})),
+        // Table.Group's "each List.Count(List.Distinct([c]))" arrives as a lambda, not the
+        // Arguments structure Power BI's DISTINCTCOUNT uses, so the probe catches it
+        isProbedDistinctCount = identifiedAggregate = "COUNT_DISTINCT",
+        adHocSqlFunc = if isProbedDistinctCount then null else identifiedAggregate
     in
         [
             Name = aggName,
-            Column = if isDistinctCount then distinctCountColumn else finalColumn,
+            Column = resultColumn,
             Function = aggFunction,
-            IsDistinctCount = isDistinctCount,
+            IsDistinctCount = isDistinctCount or isProbedDistinctCount,
             IsRowCount = isRowCount,
             IsStatistical = isStatistical,
-            StatisticalSqlFunc = statisticalSqlFunc
+            StatisticalSqlFunc = statisticalSqlFunc,
+            AdHocSqlFunc = adHocSqlFunc
         ];
 
 // Build alias map from validated aggregates (maps column -> alias)
@@ -2317,8 +2467,14 @@ ResolveColumnAliases = (colName as text, metadataByName as record, optional alia
 
                 // If this is an alias, add alias information to metadata
                 // Also track if this is a DISTINCTCOUNT or statistical operation
+                // An aggregate over a dimension or fact (COUNT(DISTINCT), MIN, SUM, ...) is an
+                // aggregate column, not a grouping key: treat it like a metric so it stays out of
+                // GROUP BY and its filters go to the outer query.
+                aggregatedKind = if isAlias and (isDistinctCount or isStatistical) then KIND_METRIC
+                    else baseMetadata[ColumnKind],
                 resultMeta = if isAlias then
                     baseMetadata & [
+                        ColumnKind = aggregatedKind,
                         OutputAlias = colName,
                         IsDistinctCount = isDistinctCount,
                         IsRowCount = false,
@@ -3048,6 +3204,36 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
         rcRowCountMap = [a0 = true],
         rcSql = GenerateSemanticViewQuery(obView, {"ORDER_YEAR", "a0"}, rcMetadata, 1000001, null, null, null, null, null, null, null, rcRowCountMap),
 
+        // --- ParseAggregateRecord: plain aggregates over dimensions/facts are identified, never
+        // replaced by a metric (the old position-based fallback gave wrong numbers)
+        agColumns = {"REGION_NAME", "ORDER_YEAR", "ORDER_PRICE", "NET_REVENUE"},
+        agMetrics = {"NET_REVENUE"},
+        agParse = (f) => ParseAggregateRecord([Name = "a0", Function = f], agMetrics, agColumns),
+        agMin = agParse((t) => List.Min(t[ORDER_YEAR])),
+        agMax = agParse((t) => List.Max(t[ORDER_YEAR])),
+        agSum = agParse((t) => List.Sum(t[ORDER_PRICE])),
+        agAvg = agParse((t) => List.Average(t[ORDER_PRICE])),
+        agCount = agParse((t) => List.NonNullCount(t[REGION_NAME])),
+        agUnknown = agParse((t) => List.Product(t[ORDER_PRICE])),
+        agDistinct = agParse((t) => List.Count(List.Distinct(t[REGION_NAME]))),
+        agMetricSum = agParse((t) => List.Sum(t[NET_REVENUE])),
+        agMeta = {
+            [ColumnName = "REGION_NAME", ColumnType = "TEXT", ColumnKind = KIND_DIMENSION],
+            [ColumnName = "ORDER_YEAR", ColumnType = "NUMBER(4,0)", ColumnKind = KIND_DIMENSION],
+            [ColumnName = "NET_REVENUE", ColumnType = "FLOAT", ColumnKind = KIND_METRIC]
+        },
+        agSql = GenerateSemanticViewQuery(obView, {"REGION_NAME", "a0", "a1"}, agMeta, null, null, null,
+            [a0 = "ORDER_YEAR", a1 = "NET_REVENUE"], null, null, [a0 = "MIN"]),
+        agDistinctSql = GenerateSemanticViewQuery(obView, {"REGION_NAME", "a0"}, agMeta, null, null, null,
+            [a0 = "ORDER_YEAR"], [a0 = true]),
+
+        // --- FormatGrainError: names the metric and the dimensions it can't be split by
+        geText = FormatGrainError(
+            {[Metric = "CUSTOMER_COUNT", Dimensions = {"MARKET_SEGMENT", "REGION_NAME"}],
+             [Metric = "TOTAL_REVENUE", Dimensions = {"MARKET_SEGMENT", "REGION_NAME", "ORDER_STATUS"}]},
+            {"REGION_NAME", "ORDER_STATUS"}),
+        geNoConflict = FormatGrainError({}, {"REGION_NAME"}),
+
         // --- DescribeParser: tolerant parsing (DESCRIBE only enriches; it must never raise) ---
         dpCols = {"object_kind", "object_name", "parent_entity", "property", "property_value"},
         dpRows = #table(dpCols, {
@@ -3169,6 +3355,29 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
 
             makeCase("GenerateSemanticViewQuery_RowCount_UsesCountDimension_NotCountStar", true, Text.Contains(rcSql, "COUNT(""ORDER_YEAR"")")),
             makeCase("GenerateSemanticViewQuery_RowCount_DoesNotEmitCountStar", false, Text.Contains(rcSql, "COUNT(*)")),
+
+            makeCase("Aggregate_MinOfDimension", "MIN|ORDER_YEAR", agMin[AdHocSqlFunc] & "|" & agMin[Column]),
+            makeCase("Aggregate_MaxOfDimension", "MAX", agMax[AdHocSqlFunc]),
+            makeCase("Aggregate_SumOfFact", "SUM", agSum[AdHocSqlFunc]),
+            makeCase("Aggregate_AverageOfFact", "AVG", agAvg[AdHocSqlFunc]),
+            makeCase("Aggregate_CountOfDimension", "COUNT", agCount[AdHocSqlFunc]),
+            makeCase("Aggregate_Unknown_NotIdentified", null, agUnknown[AdHocSqlFunc]),
+            makeCase("Aggregate_DistinctCountLambda_IsDistinctCount", "true|REGION_NAME",
+                Text.From(agDistinct[IsDistinctCount]) & "|" & agDistinct[Column]),
+            makeCase("Aggregate_Metric_UsesAgg", null, agMetricSum[AdHocSqlFunc]),
+            makeCase("Aggregate_Metric_Column", "NET_REVENUE", agMetricSum[Column]),
+            makeCase("Aggregate_MinOfDimension_Sql", true,
+                Text.Contains(agSql, "MIN(""ORDER_YEAR"") AS ""a0""") and Text.Contains(agSql, "AGG(""NET_REVENUE"") AS ""a1""")),
+            makeCase("Aggregate_MinOfDimension_NotGrouped", true, Text.Contains(agSql, "GROUP BY 1") and not Text.Contains(agSql, "GROUP BY 1, 2")),
+            makeCase("Aggregate_DistinctCountOfDimension_NotGrouped", true,
+                Text.Contains(agDistinctSql, "COUNT(DISTINCT ""ORDER_YEAR"")") and not Text.Contains(agDistinctSql, "GROUP BY 1, 2")),
+
+            makeCase("GrainError_NamesMetricAndDimension",
+                "Snowflake can't combine these fields: metric CUSTOMER_COUNT can't be split by ORDER_STATUS (it works with: MARKET_SEGMENT, REGION_NAME). Remove the dimension from the visual, or use a metric defined at that level.",
+                geText),
+            makeCase("GrainError_Generic", true, Text.StartsWith(geNoConflict, "Snowflake can't combine these fields in one query")),
+            makeCase("GrainError_Detected_Code", true, IsGrainError("SQL compilation error: error 010956 ...")),
+            makeCase("GrainError_NotDetected_Other", false, IsGrainError("Object does not exist")),
 
             makeCase("Describe_ViewComment", "View comment", dpMeta[Comment]),
             makeCase("Describe_Pk_ParsedFromJson", "O_ORDERKEY", Text.Combine(dpOrdersTable[Pk], ",")),

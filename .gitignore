@@ -24,3 +24,4 @@ connector/installer/obj/
 Thumbs.db
 .DS_Store
 .venv/
+node_modules/
