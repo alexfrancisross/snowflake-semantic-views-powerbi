@@ -1,0 +1,1 @@
+#table( type table [REGION_NAME = text, Orders = number] , {{"AFRICA", 239227} , {"AMERICA", 239201} , {"ASIA", 241574} , {"EUROPE", 242913} , {"MIDDLE EAST", 236742} } ) 

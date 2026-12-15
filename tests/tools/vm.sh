@@ -19,6 +19,10 @@ DST='C:\src\snowflake-semantic-views-powerbi'
 
 ps() { prlctl exec "$VM" --current-user powershell -NoProfile -ExecutionPolicy Bypass -Command "$1"; }
 
+# prlctl exec sometimes fails with "PrlJob_GetResult: Invalid argument"; retry steps that are
+# safe to repeat (mirroring, copying snapshots back, reading a log)
+retry() { local n; for n in 1 2 3 4; do "$@" && return 0; sleep 3; done; return 1; }
+
 sync() {
   # robocopy exit codes below 8 mean success. Keep test results and the PQTest credential
   # cache in the VM copy (/XD and /XF), and don't copy the Mac venv or git objects.
@@ -30,14 +34,14 @@ pull_snapshots() {
 }
 
 case "${1:-}" in
-  sync) sync ;;
-  run) sync; ps "Set-Location '$DST'; $2" ;;
+  sync) retry sync ;;
+  run) retry sync; ps "Set-Location '$DST'; $2" ;;
   exec) ps "$2" ;;
   run-log)
-    sync
+    retry sync
     log="$DST\tests\pqtest\results\vm-run.log"
     ps "Set-Location '$DST'; New-Item -ItemType Directory -Force tests\pqtest\results | Out-Null; & { $2 } *> '$log'; exit 0" || true
-    ps "Get-Content '$log'" ;;
-  pull-snapshots) pull_snapshots ;;
+    retry ps "Get-Content '$log'" ;;
+  pull-snapshots) retry pull_snapshots ;;
   *) echo "usage: $0 {sync|run <ps>|exec <ps>|pull-snapshots}" >&2; exit 2 ;;
 esac

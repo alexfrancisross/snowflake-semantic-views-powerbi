@@ -430,10 +430,16 @@ let
             // Get the AST from the filter expression
             exprAst = try RowExpression.From(selector) otherwise null,
 
-            // Helper: Parse a node - handles Unary, Binary comparisons, OR->IN, and List.Contains
+            // Helper: Parse a node - handles Unary, Binary comparisons, OR->IN, List.Contains,
+            // and a bare boolean column ("each [URGENT_ONLY]", the shape Power BI uses for a
+            // semantic view named filter or any boolean dimension), which becomes "= TRUE"
             ParseNode = (node) =>
                 let
                     kind = if node <> null then node[Kind]? else null,
+                    rawField = if kind = "FieldAccess" then node[MemberName]? else null,
+                    booleanField = if rawField = null then null
+                        else if IsPowerBIAlias(rawField) then [Ignore = true]
+                        else [Column = StripPrefix(rawField), Operator = "=", Value = true],
                     op = if kind = "Binary" then node[Operator]? else null,
                     unaryOp = if kind = "Unary" then node[Operator]? else null,
 
@@ -448,7 +454,8 @@ let
                     textFunction = if kind = "Invocation" and listContains = null then ParseTextFunction(node, escapeIdentifier, formatSqlValue) else null,
                     nullableEquals = if kind = "Invocation" and listContains = null and textFunction = null then ParseValueNullableEquals(node) else null
                 in
-                    if unaryResult <> null then unaryResult
+                    if booleanField <> null then booleanField
+                    else if unaryResult <> null then unaryResult
                     else if orAsIn <> null then orAsIn
                     else if textTransform <> null then textTransform
                     else if comparison <> null then comparison
