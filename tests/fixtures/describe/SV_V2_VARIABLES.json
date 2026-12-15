@@ -1,0 +1,394 @@
+[
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "v3.4.0 fixture: variables with defaults"
+ },
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "EXECUTE_AS",
+  "property_value": "OWNER"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "CUTOFF_DATE",
+  "parent_entity": null,
+  "property": "DATA_TYPE",
+  "property_value": "DATE"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "CUTOFF_DATE",
+  "parent_entity": null,
+  "property": "DEFAULT_VALUE",
+  "property_value": "TO_DATE('1995-01-01')"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "CUTOFF_DATE",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Orders before this date are HISTORIC"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "FOCUS_SEGMENT",
+  "parent_entity": null,
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(134217728)"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "FOCUS_SEGMENT",
+  "parent_entity": null,
+  "property": "DEFAULT_VALUE",
+  "property_value": "'BUILDING'"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "FOCUS_SEGMENT",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Segment flagged as focus"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "INCLUDE_OPEN",
+  "parent_entity": null,
+  "property": "DATA_TYPE",
+  "property_value": "BOOLEAN"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "INCLUDE_OPEN",
+  "parent_entity": null,
+  "property": "DEFAULT_VALUE",
+  "property_value": "TRUE"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "INCLUDE_OPEN",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Count open orders in OPEN_AWARE_COUNT"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "MIN_PRICE",
+  "parent_entity": null,
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(38,0)"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "MIN_PRICE",
+  "parent_entity": null,
+  "property": "DEFAULT_VALUE",
+  "property_value": "0"
+ },
+ {
+  "object_kind": "VARIABLE",
+  "object_name": "MIN_PRICE",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Orders below this price are tiered STANDARD"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"C_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_FOCUS_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_FOCUS_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "C_MKTSEGMENT = FOCUS_SEGMENT"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_FOCUS_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "BOOLEAN"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_FOCUS_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "TRUE for the FOCUS_SEGMENT customers"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_FOCUS_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "C_MKTSEGMENT"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(10)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "Market segment"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"O_ORDERKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "REF_TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "FOREIGN_KEY",
+  "property_value": "[\"O_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "REF_KEY",
+  "property_value": "[\"C_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ERA",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ERA",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "CASE WHEN O_ORDERDATE < CUTOFF_DATE THEN 'HISTORIC' ELSE 'RECENT' END"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ERA",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(8)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ERA",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "HISTORIC before CUTOFF_DATE"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ERA",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "OPEN_AWARE_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "OPEN_AWARE_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "COUNT_IF(INCLUDE_OPEN OR O_ORDERSTATUS <> 'O')"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "OPEN_AWARE_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(13,0)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "OPEN_AWARE_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Order count; excludes open orders when INCLUDE_OPEN is FALSE"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "OPEN_AWARE_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRICE_TIER",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRICE_TIER",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "CASE WHEN O_TOTALPRICE >= MIN_PRICE THEN 'PREMIUM' ELSE 'STANDARD' END"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRICE_TIER",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(8)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRICE_TIER",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "PREMIUM when the order price is at least MIN_PRICE"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRICE_TIER",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "SUM(O_TOTALPRICE)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(24,2)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Total order value"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ }
+]

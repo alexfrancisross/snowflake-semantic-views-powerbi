@@ -1,0 +1,1171 @@
+{
+ "filter_std_sql_qualified": {
+  "sql": "SELECT \"ORDER_STATUS\", AGG(\"TOTAL_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS WHERE ORDERS.URGENT_ONLY GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "AGG(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "F",
+    "21987867088.40"
+   ],
+   [
+    "O",
+    "22028437877.02"
+   ],
+   [
+    "P",
+    "1402424471.66"
+   ]
+  ]
+ },
+ "filter_std_sql_quoted": {
+  "sql": "SELECT \"ORDER_STATUS\", AGG(\"TOTAL_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS WHERE \"URGENT_ONLY\" GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "AGG(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "F",
+    "21987867088.40"
+   ],
+   [
+    "O",
+    "22028437877.02"
+   ],
+   [
+    "P",
+    "1402424471.66"
+   ]
+  ]
+ },
+ "filter_std_sql_eq_true": {
+  "sql": "SELECT \"ORDER_STATUS\", AGG(\"TOTAL_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS WHERE \"URGENT_ONLY\" = TRUE GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "AGG(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "F",
+    "21987867088.40"
+   ],
+   [
+    "O",
+    "22028437877.02"
+   ],
+   [
+    "P",
+    "1402424471.66"
+   ]
+  ]
+ },
+ "filter_std_sql_not": {
+  "sql": "SELECT \"ORDER_STATUS\", AGG(\"TOTAL_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS WHERE NOT \"URGENT_ONLY\" GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "AGG(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "F",
+    "87714547525.29"
+   ],
+   [
+    "O",
+    "87989336563.74"
+   ],
+   [
+    "P",
+    "5706692921.35"
+   ]
+  ]
+ },
+ "filter_std_sql_dim_filter": {
+  "sql": "SELECT \"ORDER_STATUS\", AGG(\"TOTAL_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS WHERE \"IS_OPEN\" GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "AGG(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "O",
+    "110017774440.76"
+   ]
+  ]
+ },
+ "filter_std_sql_select_filter_col": {
+  "sql": "SELECT \"URGENT_ONLY\", AGG(\"TOTAL_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS GROUP BY 1",
+  "ok": true,
+  "columns": [
+   "URGENT_ONLY",
+   "AGG(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "False",
+    "181410577010.38"
+   ],
+   [
+    "True",
+    "45418729437.08"
+   ]
+  ]
+ },
+ "filter_sv_clause": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS DIMENSIONS ORDERS.ORDER_STATUS METRICS ORDERS.TOTAL_REVENUE WHERE ORDERS.URGENT_ONLY) ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "TOTAL_REVENUE"
+  ],
+  "rows": [
+   [
+    "F",
+    "21987867088.40"
+   ],
+   [
+    "O",
+    "22028437877.02"
+   ],
+   [
+    "P",
+    "1402424471.66"
+   ]
+  ]
+ },
+ "filter_sv_clause_not": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS DIMENSIONS ORDERS.ORDER_STATUS METRICS ORDERS.TOTAL_REVENUE WHERE NOT ORDERS.URGENT_ONLY) ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "TOTAL_REVENUE"
+  ],
+  "rows": [
+   [
+    "F",
+    "87714547525.29"
+   ],
+   [
+    "O",
+    "87989336563.74"
+   ],
+   [
+    "P",
+    "5706692921.35"
+   ]
+  ]
+ },
+ "filter_sv_clause_two": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS DIMENSIONS ORDERS.ORDER_STATUS METRICS ORDERS.TOTAL_REVENUE WHERE ORDERS.URGENT_ONLY AND ORDERS.HIGH_VALUE AND CUSTOMER.MARKET_SEGMENT = 'BUILDING') ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "TOTAL_REVENUE"
+  ],
+  "rows": [
+   [
+    "F",
+    "558948091.25"
+   ],
+   [
+    "O",
+    "553186826.47"
+   ],
+   [
+    "P",
+    "44163523.89"
+   ]
+  ]
+ },
+ "sv_clause_in_wrapper": {
+  "sql": "SELECT * FROM (SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS DIMENSIONS ORDERS.ORDER_STATUS, REGION.REGION_NAME METRICS ORDERS.TOTAL_REVENUE WHERE ORDERS.URGENT_ONLY)) AS \"_\" WHERE \"TOTAL_REVENUE\" > 0 ORDER BY 3 DESC LIMIT 3",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "REGION_NAME",
+   "TOTAL_REVENUE"
+  ],
+  "rows": [
+   [
+    "F",
+    "ASIA",
+    "4431725668.21"
+   ],
+   [
+    "O",
+    "EUROPE",
+    "4424537220.84"
+   ],
+   [
+    "O",
+    "MIDDLE EAST",
+    "4423279142.16"
+   ]
+  ]
+ },
+ "sv_clause_outer_group": {
+  "sql": "SELECT \"REGION_NAME\", SUM(\"TOTAL_REVENUE\") FROM (SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS DIMENSIONS ORDERS.ORDER_STATUS, REGION.REGION_NAME METRICS ORDERS.TOTAL_REVENUE)) AS \"_\" GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "REGION_NAME",
+   "SUM(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "AFRICA",
+    "45230223902.22"
+   ],
+   [
+    "AMERICA",
+    "45306943255.21"
+   ],
+   [
+    "ASIA",
+    "45613415042.56"
+   ],
+   [
+    "EUROPE",
+    "45793265459.71"
+   ],
+   [
+    "MIDDLE EAST",
+    "44885458787.76"
+   ]
+  ]
+ },
+ "sv_clause_facts": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS FACTS ORDERS.ORDER_PRICE DIMENSIONS ORDERS.ORDER_STATUS WHERE ORDERS.URGENT_ONLY) LIMIT 3",
+  "ok": false,
+  "errno": 10935,
+  "sqlstate": "42601",
+  "message": "SQL compilation error: Querying FACTS with DIMENSIONS in a semantic view is not supported."
+ },
+ "vars_defaults_std_sql": {
+  "sql": "SELECT \"PRICE_TIER\", AGG(\"TOTAL_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_VARIABLES GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "PRICE_TIER",
+   "AGG(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "PREMIUM",
+    "226829306447.46"
+   ]
+  ]
+ },
+ "vars_set_all_types": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_VARIABLES DIMENSIONS ORDERS.PRICE_TIER, ORDERS.ERA, CUSTOMER.IS_FOCUS_SEGMENT METRICS ORDERS.TOTAL_REVENUE, ORDERS.OPEN_AWARE_COUNT VARIABLES MIN_PRICE => 250000, CUTOFF_DATE => '1996-06-30'::DATE, FOCUS_SEGMENT => 'O''Brien', INCLUDE_OPEN => FALSE) ORDER BY 1, 2, 3",
+  "ok": true,
+  "columns": [
+   "PRICE_TIER",
+   "ERA",
+   "IS_FOCUS_SEGMENT",
+   "TOTAL_REVENUE",
+   "OPEN_AWARE_COUNT"
+  ],
+  "rows": [
+   [
+    "PREMIUM",
+    "HISTORIC",
+    "False",
+    "46163225289.67",
+    "118333"
+   ],
+   [
+    "PREMIUM",
+    "RECENT",
+    "False",
+    "21406280882.32",
+    "0"
+   ],
+   [
+    "STANDARD",
+    "HISTORIC",
+    "False",
+    "108517659115.69",
+    "649623"
+   ],
+   [
+    "STANDARD",
+    "RECENT",
+    "False",
+    "50742141159.78",
+    "0"
+   ]
+  ]
+ },
+ "vars_date_literal_no_cast": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_VARIABLES DIMENSIONS ORDERS.ERA METRICS ORDERS.TOTAL_REVENUE VARIABLES CUTOFF_DATE => DATE '1996-06-30') ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ERA",
+   "TOTAL_REVENUE"
+  ],
+  "rows": [
+   [
+    "HISTORIC",
+    "154680884405.36"
+   ],
+   [
+    "RECENT",
+    "72148422042.10"
+   ]
+  ]
+ },
+ "vars_null_value": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_VARIABLES DIMENSIONS ORDERS.PRICE_TIER METRICS ORDERS.TOTAL_REVENUE VARIABLES MIN_PRICE => NULL) ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "PRICE_TIER",
+   "TOTAL_REVENUE"
+  ],
+  "rows": [
+   [
+    "STANDARD",
+    "226829306447.46"
+   ]
+  ]
+ },
+ "vars_with_where": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_VARIABLES DIMENSIONS CUSTOMER.MARKET_SEGMENT METRICS ORDERS.TOTAL_REVENUE WHERE CUSTOMER.MARKET_SEGMENT = FOCUS_SEGMENT VARIABLES FOCUS_SEGMENT => 'MACHINERY')",
+  "ok": true,
+  "columns": [
+   "MARKET_SEGMENT",
+   "TOTAL_REVENUE"
+  ],
+  "rows": [
+   [
+    "MACHINERY",
+    "45201069094.82"
+   ]
+  ]
+ },
+ "required_var_missing_std_sql": {
+  "sql": "SELECT \"ORDER_STATUS\", AGG(\"YEAR_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_REQUIRED_VAR GROUP BY 1",
+  "ok": false,
+  "errno": 10930,
+  "sqlstate": "42601",
+  "message": "SQL compilation error: error line 1 at position 48 No value provided for variable 'TARGET_YEAR', and no default value is defined."
+ },
+ "required_var_missing_sv_clause": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_REQUIRED_VAR DIMENSIONS ORDERS.ORDER_STATUS METRICS ORDERS.YEAR_REVENUE)",
+  "ok": false,
+  "errno": 10930,
+  "sqlstate": "42601",
+  "message": "SQL compilation error: error line 1 at position 28 No value provided for variable 'TARGET_YEAR', and no default value is defined."
+ },
+ "required_var_set": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_REQUIRED_VAR DIMENSIONS ORDERS.ORDER_STATUS METRICS ORDERS.YEAR_REVENUE VARIABLES TARGET_YEAR => 1995) ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "YEAR_REVENUE"
+  ],
+  "rows": [
+   [
+    "F",
+    "6614961429.26"
+   ],
+   [
+    "O",
+    "20822054361.33"
+   ],
+   [
+    "P",
+    "7109117393.01"
+   ]
+  ]
+ },
+ "dims_only_metadata_required_var": {
+  "sql": "SELECT \"ORDER_STATUS\" FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_REQUIRED_VAR GROUP BY 1 LIMIT 0",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS"
+  ],
+  "rows": []
+ },
+ "grain_error_std_sql": {
+  "sql": "SELECT \"ORDER_STATUS\", AGG(\"CUSTOMER_COUNT\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS GROUP BY 1",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "AGG(\"CUSTOMER_COUNT\")"
+  ],
+  "rows": [
+   [
+    "F",
+    "99609"
+   ],
+   [
+    "P",
+    "31310"
+   ],
+   [
+    "O",
+    "99621"
+   ],
+   [
+    "None",
+    "50004"
+   ]
+  ]
+ },
+ "grain_error_sv_clause": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS DIMENSIONS ORDERS.ORDER_STATUS METRICS CUSTOMER.CUSTOMER_COUNT)",
+  "ok": true,
+  "columns": [
+   "ORDER_STATUS",
+   "CUSTOMER_COUNT"
+  ],
+  "rows": [
+   [
+    "O",
+    "99621"
+   ],
+   [
+    "F",
+    "99609"
+   ],
+   [
+    "P",
+    "31310"
+   ],
+   [
+    "None",
+    "50004"
+   ]
+  ]
+ },
+ "show_dims_for_metric": {
+  "sql": "SHOW SEMANTIC DIMENSIONS IN TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS FOR METRIC CUSTOMER_COUNT",
+  "ok": true,
+  "columns": [
+   "table_name",
+   "name",
+   "data_type",
+   "required",
+   "synonyms",
+   "comment",
+   "labels"
+  ],
+  "rows": [
+   [
+    "CUSTOMER",
+    "MARKET_SEGMENT",
+    "VARCHAR(10)",
+    "false",
+    "[\"segment\"]",
+    "Market segment",
+    "None"
+   ],
+   [
+    "NATION",
+    "NATION_NAME",
+    "VARCHAR(25)",
+    "false",
+    "[\"country\"]",
+    "Nation name",
+    "None"
+   ],
+   [
+    "ORDERS",
+    "IS_OPEN",
+    "BOOLEAN",
+    "false",
+    "None",
+    "Only open orders",
+    "[\"filter\"]"
+   ],
+   [
+    "ORDERS",
+    "ORDER_PRIORITY",
+    "VARCHAR(15)",
+    "false",
+    "None",
+    "Order priority (1-URGENT to 5-LOW)",
+    "None"
+   ],
+   [
+    "ORDERS",
+    "ORDER_STATUS",
+    "VARCHAR(1)",
+    "false",
+    "[\"status\",\"fulfilment state\"]",
+    "Order status: F=Fulfilled, O=Open, P=Pending",
+    "None"
+   ],
+   [
+    "ORDERS",
+    "ORDER_YEAR",
+    "NUMBER(4,0)",
+    "false",
+    "None",
+    "Year the order was placed",
+    "None"
+   ]
+  ]
+ },
+ "show_dims_for_metric_qualified": {
+  "sql": "SHOW SEMANTIC DIMENSIONS IN TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS FOR METRIC CUSTOMER.CUSTOMER_COUNT",
+  "ok": true,
+  "columns": [
+   "table_name",
+   "name",
+   "data_type",
+   "required",
+   "synonyms",
+   "comment",
+   "labels"
+  ],
+  "rows": [
+   [
+    "CUSTOMER",
+    "MARKET_SEGMENT",
+    "VARCHAR(10)",
+    "false",
+    "[\"segment\"]",
+    "Market segment",
+    "None"
+   ],
+   [
+    "NATION",
+    "NATION_NAME",
+    "VARCHAR(25)",
+    "false",
+    "[\"country\"]",
+    "Nation name",
+    "None"
+   ],
+   [
+    "ORDERS",
+    "IS_OPEN",
+    "BOOLEAN",
+    "false",
+    "None",
+    "Only open orders",
+    "[\"filter\"]"
+   ],
+   [
+    "ORDERS",
+    "ORDER_PRIORITY",
+    "VARCHAR(15)",
+    "false",
+    "None",
+    "Order priority (1-URGENT to 5-LOW)",
+    "None"
+   ],
+   [
+    "ORDERS",
+    "ORDER_STATUS",
+    "VARCHAR(1)",
+    "false",
+    "[\"status\",\"fulfilment state\"]",
+    "Order status: F=Fulfilled, O=Open, P=Pending",
+    "None"
+   ],
+   [
+    "ORDERS",
+    "ORDER_YEAR",
+    "NUMBER(4,0)",
+    "false",
+    "None",
+    "Year the order was placed",
+    "None"
+   ]
+  ]
+ },
+ "show_dimensions_shape": {
+  "sql": "SHOW SEMANTIC DIMENSIONS IN TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS",
+  "ok": true,
+  "columns": [
+   "database_name",
+   "schema_name",
+   "semantic_view_name",
+   "table_name",
+   "name",
+   "data_type",
+   "synonyms",
+   "comment",
+   "labels"
+  ],
+  "rows": [
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "IS_OPEN",
+    "BOOLEAN",
+    "None",
+    "Only open orders",
+    "[\"filter\"]"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "CUSTOMER",
+    "MARKET_SEGMENT",
+    "VARCHAR(10)",
+    "[\"segment\"]",
+    "Market segment",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "NATION",
+    "NATION_NAME",
+    "VARCHAR(25)",
+    "[\"country\"]",
+    "Nation name",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "ORDER_PRIORITY",
+    "VARCHAR(15)",
+    "None",
+    "Order priority (1-URGENT to 5-LOW)",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "ORDER_STATUS",
+    "VARCHAR(1)",
+    "[\"status\",\"fulfilment state\"]",
+    "Order status: F=Fulfilled, O=Open, P=Pending",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "ORDER_YEAR",
+    "NUMBER(4,0)",
+    "None",
+    "Year the order was placed",
+    "None"
+   ]
+  ]
+ },
+ "show_metrics_shape": {
+  "sql": "SHOW SEMANTIC METRICS IN TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS",
+  "ok": true,
+  "columns": [
+   "database_name",
+   "schema_name",
+   "semantic_view_name",
+   "table_name",
+   "name",
+   "data_type",
+   "synonyms",
+   "comment",
+   "using_relationships"
+  ],
+  "rows": [
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "CUSTOMER",
+    "CUSTOMER_COUNT",
+    "NUMBER(18,0)",
+    "None",
+    "Number of customers",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "ORDER_COUNT",
+    "NUMBER(18,0)",
+    "[\"number of orders\"]",
+    "Number of orders",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "",
+    "REVENUE_PER_CUSTOMER",
+    "NUMBER(30,8)",
+    "None",
+    "Derived: revenue divided by customer count",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "TOTAL_REVENUE",
+    "NUMBER(24,2)",
+    "[\"sales\",\"revenue\"]",
+    "Total order value in dollars",
+    "None"
+   ]
+  ]
+ },
+ "show_facts_shape": {
+  "sql": "SHOW SEMANTIC FACTS IN TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS",
+  "ok": true,
+  "columns": [
+   "database_name",
+   "schema_name",
+   "semantic_view_name",
+   "table_name",
+   "name",
+   "data_type",
+   "synonyms",
+   "comment",
+   "labels"
+  ],
+  "rows": [
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "HIGH_VALUE",
+    "BOOLEAN",
+    "None",
+    "Orders over 300,000",
+    "[\"filter\"]"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "ORDER_PRICE",
+    "NUMBER(12,2)",
+    "[\"order value\"]",
+    "Order total price",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ORDERS",
+    "ORDERS",
+    "URGENT_ONLY",
+    "BOOLEAN",
+    "None",
+    "Only urgent orders",
+    "[\"filter\"]"
+   ]
+  ]
+ },
+ "imports_show_dimensions": {
+  "sql": "SHOW SEMANTIC DIMENSIONS IN TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_IMPORTS",
+  "ok": true,
+  "columns": [
+   "database_name",
+   "schema_name",
+   "semantic_view_name",
+   "table_name",
+   "name",
+   "data_type",
+   "synonyms",
+   "comment",
+   "labels"
+  ],
+  "rows": [
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ACCOUNT_BASE",
+    "CUSTOMER",
+    "MARKET_SEGMENT",
+    "VARCHAR(10)",
+    "None",
+    "Market segment",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_IMPORTS",
+    "ORDERS",
+    "ORDER_STATUS",
+    "VARCHAR(1)",
+    "None",
+    "Order status",
+    "None"
+   ]
+  ]
+ },
+ "imports_show_metrics": {
+  "sql": "SHOW SEMANTIC METRICS IN TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_IMPORTS",
+  "ok": true,
+  "columns": [
+   "database_name",
+   "schema_name",
+   "semantic_view_name",
+   "table_name",
+   "name",
+   "data_type",
+   "synonyms",
+   "comment",
+   "using_relationships"
+  ],
+  "rows": [
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_ACCOUNT_BASE",
+    "CUSTOMER",
+    "CUSTOMER_COUNT",
+    "NUMBER(18,0)",
+    "None",
+    "Number of customers",
+    "None"
+   ],
+   [
+    "TPCH_RICH_DB",
+    "TPCH_RICH_SVS_V2",
+    "SV_V2_IMPORTS",
+    "ORDERS",
+    "TOTAL_REVENUE",
+    "NUMBER(24,2)",
+    "None",
+    "Total order value",
+    "None"
+   ]
+  ]
+ },
+ "imports_std_sql": {
+  "sql": "SELECT \"MARKET_SEGMENT\", AGG(\"TOTAL_REVENUE\"), AGG(\"CUSTOMER_COUNT\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_IMPORTS GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "MARKET_SEGMENT",
+   "AGG(\"TOTAL_REVENUE\")",
+   "AGG(\"CUSTOMER_COUNT\")"
+  ],
+  "rows": [
+   [
+    "AUTOMOBILE",
+    "45015338814.22",
+    "29752"
+   ],
+   [
+    "BUILDING",
+    "45906757526.35",
+    "30142"
+   ],
+   [
+    "FURNITURE",
+    "45312936950.84",
+    "29968"
+   ],
+   [
+    "HOUSEHOLD",
+    "45393204061.23",
+    "30189"
+   ],
+   [
+    "MACHINERY",
+    "45201069094.82",
+    "29949"
+   ]
+  ]
+ },
+ "imports_sv_clause": {
+  "sql": "SELECT * FROM SEMANTIC_VIEW(TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_IMPORTS DIMENSIONS CUSTOMER.MARKET_SEGMENT METRICS ORDERS.TOTAL_REVENUE, CUSTOMER.CUSTOMER_COUNT) ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "MARKET_SEGMENT",
+   "TOTAL_REVENUE",
+   "CUSTOMER_COUNT"
+  ],
+  "rows": [
+   [
+    "AUTOMOBILE",
+    "45015338814.22",
+    "29752"
+   ],
+   [
+    "BUILDING",
+    "45906757526.35",
+    "30142"
+   ],
+   [
+    "FURNITURE",
+    "45312936950.84",
+    "29968"
+   ],
+   [
+    "HOUSEHOLD",
+    "45393204061.23",
+    "30189"
+   ],
+   [
+    "MACHINERY",
+    "45201069094.82",
+    "29949"
+   ]
+  ]
+ },
+ "adhoc_with_sv": {
+  "sql": "WITH QUICK_SV AS SEMANTIC VIEW TABLES (O AS TPCH_RICH_DB.TPCH_RICH_TABLES.ORDERS PRIMARY KEY (O_ORDERKEY)) DIMENSIONS (O.STATUS AS O_ORDERSTATUS) METRICS (O.REVENUE AS SUM(O_TOTALPRICE)) SELECT * FROM SEMANTIC_VIEW(QUICK_SV DIMENSIONS O.STATUS METRICS O.REVENUE) ORDER BY 1",
+  "ok": false,
+  "errno": 1003,
+  "sqlstate": "42000",
+  "message": "SQL compilation error: syntax error line 1 at position 17 unexpected 'SEMANTIC'. syntax error line 1 at position 39 unexpected 'O'. syntax error line 1 at position 105 unexpected ')'."
+ },
+ "adhoc_with_sv_limit0": {
+  "sql": "WITH QUICK_SV AS SEMANTIC VIEW TABLES (O AS TPCH_RICH_DB.TPCH_RICH_TABLES.ORDERS PRIMARY KEY (O_ORDERKEY)) METRICS (O.REVENUE AS SUM(O_TOTALPRICE)) SELECT * FROM SEMANTIC_VIEW(QUICK_SV METRICS O.REVENUE) LIMIT 0",
+  "ok": false,
+  "errno": 1003,
+  "sqlstate": "42000",
+  "message": "SQL compilation error: syntax error line 1 at position 17 unexpected 'SEMANTIC'. syntax error line 1 at position 39 unexpected 'O'. syntax error line 1 at position 105 unexpected ')'."
+ },
+ "lod_std_sql": {
+  "sql": "SELECT \"MARKET_SEGMENT\", AGG(\"AVG_ORDERS_PER_CUSTOMER\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_LOD GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "MARKET_SEGMENT",
+   "AGG(\"AVG_ORDERS_PER_CUSTOMER\")"
+  ],
+  "rows": [
+   [
+    "AUTOMOBILE",
+    "14.965436"
+   ],
+   [
+    "BUILDING",
+    "15.064628"
+   ],
+   [
+    "FURNITURE",
+    "14.998548"
+   ],
+   [
+    "HOUSEHOLD",
+    "14.986369"
+   ],
+   [
+    "MACHINERY",
+    "14.987217"
+   ]
+  ]
+ },
+ "semi_additive_std_sql": {
+  "sql": "SELECT \"REGION_NAME\", AGG(\"CLOSING_BALANCE\"), AGG(\"SUMMED_BALANCE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_SEMI_ADDITIVE GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "REGION_NAME",
+   "AGG(\"CLOSING_BALANCE\")",
+   "AGG(\"SUMMED_BALANCE\")"
+  ],
+  "rows": [
+   [
+    "AMERICA",
+    "1700.00",
+    "5500.00"
+   ],
+   [
+    "EUROPE",
+    "2300.00",
+    "5600.00"
+   ]
+  ]
+ },
+ "m2m_std_sql": {
+  "sql": "SELECT \"MARKET_SEGMENT\", AGG(\"CUSTOMER_COUNT\"), AGG(\"TARGET_TOTAL\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_MANY_TO_MANY GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "MARKET_SEGMENT",
+   "AGG(\"CUSTOMER_COUNT\")",
+   "AGG(\"TARGET_TOTAL\")"
+  ],
+  "rows": [
+   [
+    "AUTOMOBILE",
+    "29752",
+    "150.00"
+   ],
+   [
+    "BUILDING",
+    "30142",
+    "200.00"
+   ],
+   [
+    "FURNITURE",
+    "29968",
+    "400.00"
+   ],
+   [
+    "HOUSEHOLD",
+    "30189",
+    "400.00"
+   ],
+   [
+    "MACHINERY",
+    "29949",
+    "510.00"
+   ]
+  ]
+ },
+ "range_std_sql": {
+  "sql": "SELECT \"PERIOD_NAME\", AGG(\"ORDER_COUNT\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_RANGE GROUP BY 1 ORDER BY 1 LIMIT 3",
+  "ok": true,
+  "columns": [
+   "PERIOD_NAME",
+   "AGG(\"ORDER_COUNT\")"
+  ],
+  "rows": [
+   [
+    "FY1992-Q1",
+    "56741"
+   ],
+   [
+    "FY1992-Q2",
+    "56437"
+   ],
+   [
+    "FY1992-Q3",
+    "56777"
+   ]
+  ]
+ },
+ "using_std_sql": {
+  "sql": "SELECT \"YEAR_MONTH\", AGG(\"SHIPPED_QTY\"), AGG(\"RECEIVED_QTY\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_USING GROUP BY 1 ORDER BY 1 LIMIT 3",
+  "ok": true,
+  "columns": [
+   "YEAR_MONTH",
+   "AGG(\"SHIPPED_QTY\")",
+   "AGG(\"RECEIVED_QTY\")"
+  ],
+  "rows": [
+   [
+    "1992-01",
+    "242449.00",
+    "76407.00"
+   ],
+   [
+    "1992-02",
+    "682971.00",
+    "450071.00"
+   ],
+   [
+    "1992-03",
+    "1231175.00",
+    "968703.00"
+   ]
+  ]
+ },
+ "materialized_std_sql": {
+  "sql": "SELECT \"MARKET_SEGMENT\", \"ORDER_YEAR\", AGG(\"TOTAL_REVENUE\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_MATERIALIZED GROUP BY 1, 2 ORDER BY 1, 2 LIMIT 3",
+  "ok": true,
+  "columns": [
+   "MARKET_SEGMENT",
+   "ORDER_YEAR",
+   "AGG(\"TOTAL_REVENUE\")"
+  ],
+  "rows": [
+   [
+    "AUTOMOBILE",
+    "1992",
+    "6808398350.79"
+   ],
+   [
+    "AUTOMOBILE",
+    "1993",
+    "6865194951.88"
+   ],
+   [
+    "AUTOMOBILE",
+    "1994",
+    "6834118651.60"
+   ]
+  ]
+ },
+ "show_materializations": {
+  "sql": "SHOW SEMANTIC VIEW MATERIALIZATIONS IN TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_MATERIALIZED",
+  "ok": false,
+  "errno": 1003,
+  "sqlstate": "42000",
+  "message": "SQL compilation error: syntax error line 1 at position 14 unexpected 'VIEW'."
+ },
+ "private_fact_select": {
+  "sql": "SELECT \"ORDER_KEY_FACT\" FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS LIMIT 1",
+  "ok": false,
+  "errno": 904,
+  "sqlstate": "42000",
+  "message": "SQL compilation error: error line 0 at position -1 invalid identifier 'ORDERS.ORDER_KEY_FACT'"
+ },
+ "derived_metric_std_sql": {
+  "sql": "SELECT \"REGION_NAME\", AGG(\"REVENUE_PER_CUSTOMER\") FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS GROUP BY 1 ORDER BY 1",
+  "ok": true,
+  "columns": [
+   "REGION_NAME",
+   "AGG(\"REVENUE_PER_CUSTOMER\")"
+  ],
+  "rows": [
+   [
+    "AFRICA",
+    "1519628.54126529"
+   ],
+   [
+    "AMERICA",
+    "1512651.68453559"
+   ],
+   [
+    "ASIA",
+    "1511228.67317894"
+   ],
+   [
+    "EUROPE",
+    "1516483.93746763"
+   ],
+   [
+    "MIDDLE EAST",
+    "1500985.11195024"
+   ]
+  ]
+ },
+ "tags_tag_references": {
+  "sql": "SELECT TAG_NAME, TAG_VALUE, COLUMN_NAME FROM TABLE(TPCH_RICH_DB.INFORMATION_SCHEMA.TAG_REFERENCES('TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS', 'SEMANTIC VIEW'))",
+  "ok": true,
+  "columns": [
+   "TAG_NAME",
+   "TAG_VALUE",
+   "COLUMN_NAME"
+  ],
+  "rows": []
+ },
+ "countrows_shape": {
+  "sql": "SELECT COUNT(\"ORDER_STATUS\") FROM (SELECT \"ORDER_STATUS\" FROM TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS GROUP BY 1) AS \"_\"",
+  "ok": true,
+  "columns": [
+   "COUNT(\"ORDER_STATUS\")"
+  ],
+  "rows": [
+   [
+    "3"
+   ]
+  ]
+ }
+}

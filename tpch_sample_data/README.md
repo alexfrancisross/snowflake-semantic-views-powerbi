@@ -4,7 +4,7 @@ SQL scripts to create a complete TPCH-based sample environment for testing Snowf
 
 ## Overview
 
-These scripts create three schemas with sample data based on the TPC-H benchmark:
+These scripts create five schemas with sample data based on the TPC-H benchmark:
 
 | Schema | Contents | Purpose |
 |--------|----------|---------|
@@ -12,6 +12,8 @@ These scripts create three schemas with sample data based on the TPC-H benchmark
 | `TPCH_RICH_VIEWS` | 7 analytical views | Pre-built views for common analysis patterns |
 | `TPCH_RICH_SVS` | 13 semantic views | Snowflake Semantic Views demonstrating various patterns |
 | `TPCH_RICH_SVS` | 4 edge-case semantic views | Regression fixtures for GitHub issue #4 (logical/physical name mismatches) |
+| `TPCH_RICH_TABLES_V2` | 4 small helper tables | Date dimension, fiscal periods, balance snapshots, segment targets |
+| `TPCH_RICH_SVS_V2` | 12 semantic views | v3.4.0 feature fixtures: synonyms, named filters, sample values, variables, range/USING/many-to-many relationships, semi-additive and LOD metrics, IMPORTS, materializations |
 
 ## Prerequisites
 
@@ -30,7 +32,13 @@ snow sql -f 01_tpch_rich_tables.sql
 snow sql -f 02_tpch_rich_views.sql
 snow sql -f 03_tpch_rich_svs.sql
 snow sql -f 04_edge_case_svs.sql   # optional: GitHub issue #4 regression fixtures
+snow sql -f 05_v2_features.sql     # optional: v3.4.0 feature fixtures
 ```
+
+`05_v2_features.sql` uses preview features (LOD, IMPORTS, user-defined materializations). On an
+account without a preview, `snow sql` stops at the first failing statement; run
+`python tests/tools/run_fixture_sql.py tpch_sample_data/05_v2_features.sql` instead, which reports
+each statement and carries on. `99_teardown_v2.sql` removes the v3.4.0 fixtures.
 
 ## Configuration
 

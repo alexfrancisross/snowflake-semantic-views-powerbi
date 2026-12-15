@@ -1,0 +1,345 @@
+[
+ {
+  "object_kind": "IMPORT",
+  "object_name": "SYS_IMPORT_e9679bfa-daaa-4f46-bc52-45f600ba303a",
+  "parent_entity": null,
+  "property": "IMPORTED_SEMANTIC_VIEW_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "IMPORT",
+  "object_name": "SYS_IMPORT_e9679bfa-daaa-4f46-bc52-45f600ba303a",
+  "parent_entity": null,
+  "property": "IMPORTED_SEMANTIC_VIEW_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_SVS_V2"
+ },
+ {
+  "object_kind": "IMPORT",
+  "object_name": "SYS_IMPORT_e9679bfa-daaa-4f46-bc52-45f600ba303a",
+  "parent_entity": null,
+  "property": "IMPORTED_SEMANTIC_VIEW_NAME",
+  "property_value": "SV_V2_ACCOUNT_BASE"
+ },
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "v3.4.0 fixture: composable semantics (preview)"
+ },
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "EXECUTE_AS",
+  "property_value": "OWNER"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"O_ORDERKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "REF_TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "FOREIGN_KEY",
+  "property_value": "[\"O_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "REF_KEY",
+  "property_value": "[\"CUSTOMER_KEY\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_ORDERSTATUS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(1)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Order status"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "SUM(O_TOTALPRICE)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(24,2)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Total order value"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "SOURCE_IMPORT",
+  "property_value": "SYS_IMPORT_e9679bfa-daaa-4f46-bc52-45f600ba303a"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "SOURCE_SEMANTIC_VIEW_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "SOURCE_SEMANTIC_VIEW_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_SVS_V2"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "SOURCE_SEMANTIC_VIEW_NAME",
+  "property_value": "SV_V2_ACCOUNT_BASE"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"C_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "C_MKTSEGMENT"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(10)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "Market segment"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "SOURCE_IMPORT",
+  "property_value": "SYS_IMPORT_e9679bfa-daaa-4f46-bc52-45f600ba303a"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "C_CUSTKEY"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(38,0)"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "Customer key (exposed for importing views)"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "SOURCE_IMPORT",
+  "property_value": "SYS_IMPORT_e9679bfa-daaa-4f46-bc52-45f600ba303a"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "COUNT(C_CUSTKEY)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(18,0)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "Number of customers"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "SOURCE_IMPORT",
+  "property_value": "SYS_IMPORT_e9679bfa-daaa-4f46-bc52-45f600ba303a"
+ }
+]

@@ -1,0 +1,268 @@
+[
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "v3.4.0 fixture: LOD metric (preview)"
+ },
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "EXECUTE_AS",
+  "property_value": "OWNER"
+ },
+ {
+  "object_kind": "DERIVED_METRIC",
+  "object_name": "AVG_ORDERS_PER_CUSTOMER",
+  "parent_entity": null,
+  "property": "EXPRESSION",
+  "property_value": "AVG(COUNT(ORDERS.ORDER_KEY) FIXED DIMENSIONS (CUSTOMER.CUSTOMER_KEY))"
+ },
+ {
+  "object_kind": "DERIVED_METRIC",
+  "object_name": "AVG_ORDERS_PER_CUSTOMER",
+  "parent_entity": null,
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(36,6)"
+ },
+ {
+  "object_kind": "DERIVED_METRIC",
+  "object_name": "AVG_ORDERS_PER_CUSTOMER",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Derived LOD: orders per customer, averaged at the query grain"
+ },
+ {
+  "object_kind": "DERIVED_METRIC",
+  "object_name": "AVG_ORDERS_PER_CUSTOMER",
+  "parent_entity": null,
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"C_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "C_CUSTKEY"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(38,0)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "Customer key"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "CUSTOMER_KEY",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "C_MKTSEGMENT"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(10)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "Market segment"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"O_ORDERKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "REF_TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "FOREIGN_KEY",
+  "property_value": "[\"O_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "REF_KEY",
+  "property_value": "[\"C_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "COUNT(O_ORDERKEY)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(18,0)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Number of orders"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_ORDERKEY"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(38,0)"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Order key"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ }
+]

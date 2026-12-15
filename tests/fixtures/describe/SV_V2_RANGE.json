@@ -1,0 +1,219 @@
+[
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "v3.4.0 fixture: range join"
+ },
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "EXECUTE_AS",
+  "property_value": "OWNER"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "FISCAL_PERIOD",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "FISCAL_PERIOD",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES_V2"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "FISCAL_PERIOD",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "FISCAL_PERIOD"
+ },
+ {
+  "object_kind": "CONSTRAINT",
+  "object_name": "FISCAL_RANGE",
+  "parent_entity": "FISCAL_PERIOD",
+  "property": "CONSTRAINT_TYPE",
+  "property_value": "DISTINCT_RANGE"
+ },
+ {
+  "object_kind": "CONSTRAINT",
+  "object_name": "FISCAL_RANGE",
+  "parent_entity": "FISCAL_PERIOD",
+  "property": "START_COLUMN",
+  "property_value": "START_DATE"
+ },
+ {
+  "object_kind": "CONSTRAINT",
+  "object_name": "FISCAL_RANGE",
+  "parent_entity": "FISCAL_PERIOD",
+  "property": "END_COLUMN",
+  "property_value": "END_DATE"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PERIOD_NAME",
+  "parent_entity": "FISCAL_PERIOD",
+  "property": "TABLE",
+  "property_value": "FISCAL_PERIOD"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PERIOD_NAME",
+  "parent_entity": "FISCAL_PERIOD",
+  "property": "EXPRESSION",
+  "property_value": "PERIOD_NAME"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PERIOD_NAME",
+  "parent_entity": "FISCAL_PERIOD",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(16777216)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PERIOD_NAME",
+  "parent_entity": "FISCAL_PERIOD",
+  "property": "COMMENT",
+  "property_value": "Fiscal quarter, e.g. FY1995-Q2"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PERIOD_NAME",
+  "parent_entity": "FISCAL_PERIOD",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"O_ORDERKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_PERIOD",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_PERIOD",
+  "parent_entity": "ORDERS",
+  "property": "REF_TABLE",
+  "property_value": "FISCAL_PERIOD"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_PERIOD",
+  "parent_entity": "ORDERS",
+  "property": "FOREIGN_KEY",
+  "property_value": "[\"O_ORDERDATE\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_PERIOD",
+  "parent_entity": "ORDERS",
+  "property": "REF_KEY",
+  "property_value": "[{\"start_column\":\"START_DATE\",\"end_column\":\"END_DATE\",\"type\":\"RANGE\"}]"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "COUNT(O_ORDERKEY)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(18,0)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Number of orders"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "SUM(O_TOTALPRICE)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(24,2)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Total order value"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ }
+]
