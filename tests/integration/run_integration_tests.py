@@ -13,27 +13,17 @@ Usage:
     pytest tests/integration/ -v
 """
 
-import pathlib
-import tomllib
+import os
 import unittest
 
 import snowflake.connector
 
-CONNECTIONS_TOML_PATH = pathlib.Path.home() / ".snowflake" / "connections.toml"
-CONNECTION_NAME = "default"
+# A named connection in ~/.snowflake/connections.toml. The connector reads the file itself,
+# so any authenticator works (PAT, key pair, SSO). Override with SV_TEST_CONNECTION.
+CONNECTION_NAME = os.environ.get("SV_TEST_CONNECTION", "default")
 
 DATABASE = "TPCH_RICH_DB"
 SCHEMA = "TPCH_RICH_SVS"
-
-
-def load_connection_config(toml_path: pathlib.Path = CONNECTIONS_TOML_PATH, name: str = CONNECTION_NAME) -> dict:
-    if not toml_path.exists():
-        raise FileNotFoundError(f"connections.toml not found at {toml_path}")
-    with open(toml_path, "rb") as f:
-        config = tomllib.load(f)
-    if name not in config:
-        raise KeyError(f"Connection '{name}' not found in {toml_path}")
-    return config[name]
 
 
 class SnowflakeSemanticViewSQLTests(unittest.TestCase):
@@ -46,13 +36,7 @@ class SnowflakeSemanticViewSQLTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        conn_cfg = load_connection_config()
-        cls.conn = snowflake.connector.connect(
-            account=conn_cfg["account"],
-            user=conn_cfg["user"],
-            password=conn_cfg["password"],
-            warehouse=conn_cfg.get("warehouse", "XSMALL"),
-        )
+        cls.conn = snowflake.connector.connect(connection_name=CONNECTION_NAME, server_session_keep_alive=False)
 
     @classmethod
     def tearDownClass(cls):

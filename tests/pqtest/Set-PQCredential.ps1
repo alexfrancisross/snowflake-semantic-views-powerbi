@@ -1,5 +1,7 @@
-# Registers a PQTest credential for SnowflakeSemanticViews, built from the PAT
-# in ~/.snowflake/connections.toml. The PAT is never written to the console -
+# Registers a PQTest credential for SnowflakeSemanticViews, built from a
+# connection in ~/.snowflake/connections.toml: a PAT (password) becomes a
+# UsernamePassword credential, a private_key_file becomes a KeyPair credential
+# (tests/tools/pq_credential.py). The secret is never written to the console -
 # it is piped directly into PQTest.exe's stdin as a credential JSON payload,
 # since `set-credential -cpf <file>` rejects a full credential JSON (that flag
 # expects key=value property lines, not the {AuthenticationKind,...} shape
@@ -31,21 +33,9 @@ if (-not (Test-Path $ConnectionsTomlPath)) {
 }
 
 # Build the credential JSON with Python (avoids a hand-rolled TOML parser),
-# and write it straight to a variable in this process - never to disk, never
-# to Write-Host/echo.
-$credentialJson = & python -c @"
-import tomllib, json
-with open(r'$ConnectionsTomlPath', 'rb') as f:
-    cfg = tomllib.load(f)
-conn = cfg['$ConnectionName']
-payload = {
-    'AuthenticationKind': 'UsernamePassword',
-    'AuthenticationProperties': {'Username': conn['user'], 'Password': conn['password']},
-    'PrivacySetting': 'None',
-    'Permissions': [],
-}
-print(json.dumps(payload))
-"@
+# and keep it in a variable in this process - never on disk, never echoed.
+$credentialHelper = Join-Path $PSScriptRoot "..\tools\pq_credential.py"
+$credentialJson = & python $credentialHelper $ConnectionName
 
 if ($LASTEXITCODE -ne 0 -or -not $credentialJson) {
     throw "Failed to build credential JSON from $ConnectionsTomlPath (connection '$ConnectionName')."
@@ -54,7 +44,7 @@ if ($LASTEXITCODE -ne 0 -or -not $credentialJson) {
 Write-Host "Clearing any existing PQTest credentials for this connector..." -ForegroundColor Cyan
 & $PQTestPath delete-credential -e $MezPath --ALL | Out-Null
 
-Write-Host "Registering credential (username/password shown never includes the PAT value)..." -ForegroundColor Cyan
+Write-Host "Registering credential (the secret is never shown)..." -ForegroundColor Cyan
 $result = $credentialJson | & $PQTestPath set-credential -e $MezPath -q $ProbeQueryFile | ConvertFrom-Json
 
 if ($result.Status -ne "Success") {

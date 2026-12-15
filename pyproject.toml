@@ -12,3 +12,10 @@ extend-exclude = ["streamlit/streamlit_antd_components"]
 # environment available. Run `ruff check --select F` locally for the
 # fuller (non-blocking) report.
 select = ["F821", "E9"]
+
+[tool.pytest.ini_options]
+# tests/integration/run_integration_tests.py predates the test_*.py convention.
+python_files = ["test_*.py", "run_*_tests.py"]
+markers = [
+    "preview: needs a preview Snowflake feature (run with -m preview, skip with -m 'not preview')",
+]
