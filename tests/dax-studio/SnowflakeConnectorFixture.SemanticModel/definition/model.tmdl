@@ -17,6 +17,14 @@ ref table SV_DAILY_SALES
 ref table SV_CUSTOMER_ORDERS
 ref table SV_SUPPLY_CHAIN
 ref table SV_MONTHLY_TRENDS
+ref table SV_V2_ORDERS
+ref table SV_V2_SAMPLE_VALUES
+ref table SV_V2_VARIABLES
+ref table SV_V2_SEMI_ADDITIVE
+ref table SV_V2_MANY_TO_MANY
+ref table SV_V2_LOD
+ref table SV_V2_IMPORTS
+ref table SV_V2_VARIABLES_PARAM
 
 ref cultureInfo en-US
 

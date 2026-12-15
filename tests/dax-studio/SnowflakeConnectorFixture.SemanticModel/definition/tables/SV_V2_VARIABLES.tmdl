@@ -1,0 +1,92 @@
+/// v3.4.0 fixture: variables with defaults. Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER. Variables: CUTOFF_DATE = TO_DATE('1995-01-01'), FOCUS_SEGMENT = 'BUILDING', INCLUDE_OPEN = TRUE, MIN_PRICE = 0
+table SV_V2_VARIABLES
+	lineageTag: 93a6b462-807c-46b1-8c8c-5f238c469a57
+
+	/// [Dimension · ORDERS] HISTORIC before CUTOFF_DATE
+	column ERA
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 36bf7f84-61a8-4861-aa4f-e025a6e53de9
+		summarizeBy: none
+		sourceColumn: ERA
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · CUSTOMER] TRUE for the FOCUS_SEGMENT customers
+	column IS_FOCUS_SEGMENT
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 181534fc-fdbe-4524-bab2-f51540ba8d4f
+		summarizeBy: none
+		sourceColumn: IS_FOCUS_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · CUSTOMER] Market segment
+	column MARKET_SEGMENT
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 76bfc7e5-fffc-4a6e-96cb-22f010c57491
+		summarizeBy: none
+		sourceColumn: MARKET_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · ORDERS] PREMIUM when the order price is at least MIN_PRICE
+	column PRICE_TIER
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: f702af60-fe63-4d2a-9ef9-6ab2591b3e12
+		summarizeBy: none
+		sourceColumn: PRICE_TIER
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · ORDERS] Order count; excludes open orders when INCLUDE_OPEN is FALSE
+	column OPEN_AWARE_COUNT
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: e368fd14-cd2f-43dc-b544-983cccf09a4d
+		summarizeBy: none
+		sourceColumn: OPEN_AWARE_COUNT
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · ORDERS] Total order value
+	column TOTAL_REVENUE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: d7e7ba0a-8e2c-4fac-813b-1a950bc0a04a
+		summarizeBy: none
+		sourceColumn: TOTAL_REVENUE
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	partition SV_V2_VARIABLES = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    DbRows = Table.SelectRows(Source, each [name] = "TPCH_RICH_DB"),
+				    TPCH_RICH_DB_DB = if Table.IsEmpty(DbRows)
+				        then error Error.Record("DataSource.Error", "Database 'TPCH_RICH_DB' not found - it may have been dropped or renamed, or your role may not have access")
+				        else DbRows{0}[Data],
+				    SchemaRows = Table.SelectRows(TPCH_RICH_DB_DB, each [name] = "TPCH_RICH_SVS_V2"),
+				    TPCH_RICH_SVS_V2_Schema = if Table.IsEmpty(SchemaRows)
+				        then error Error.Record("DataSource.Error", "Schema 'TPCH_RICH_DB.TPCH_RICH_SVS_V2' not found - it may have been dropped or renamed, or your role may not have access")
+				        else SchemaRows{0}[Data],
+				    ViewRows = Table.SelectRows(TPCH_RICH_SVS_V2_Schema, each [name] = "SV_V2_VARIABLES"),
+				    SV_V2_VARIABLES1 = if Table.IsEmpty(ViewRows)
+				        then error Error.Record("DataSource.Error", "Semantic view 'TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_VARIABLES' not found - it may have been dropped or renamed, or your role may not have access")
+				        else ViewRows{0}[Data]
+				in
+				    SV_V2_VARIABLES1
+
+	annotation PBI_ResultType = Table

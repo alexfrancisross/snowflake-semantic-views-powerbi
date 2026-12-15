@@ -1,0 +1,15 @@
+table SV_V2_VARIABLES_PARAM
+	lineageTag: 4ac5ca26-3480-4818-8c75-720efcc7cfc5
+
+	partition SV_V2_VARIABLES_PARAM = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    Schema = Source{[name="TPCH_RICH_DB"]}[Data]{[name="TPCH_RICH_SVS_V2"]}[Data],
+				    Fn = Schema{[name="SV_V2_VARIABLES (parameters)"]}[Data],
+				    View = Fn(null, null, null, MinPrice)
+				in
+				    View
+
+	annotation PBI_ResultType = Table

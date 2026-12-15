@@ -1,0 +1,69 @@
+/// v3.4.0 fixture: many-to-many relationship. Tables: CUSTOMER (PK C_CUSTKEY), TARGETS. Relationships: CUSTOMER → TARGETS
+table SV_V2_MANY_TO_MANY
+	lineageTag: e81cae81-1bfc-4112-afc7-5cdb7b63cbc9
+
+	/// [Dimension · CUSTOMER] Market segment
+	column MARKET_SEGMENT
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 13049df1-4f00-4349-8624-2684ed6a52e5
+		summarizeBy: none
+		sourceColumn: MARKET_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · TARGETS] Target name
+	column TARGET_NAME
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: afafdf7c-fd0b-4f8a-97a2-c41b8a4b307b
+		summarizeBy: none
+		sourceColumn: TARGET_NAME
+		displayFolder: TARGETS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · CUSTOMER] Number of customers
+	column CUSTOMER_COUNT
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: abdb69bf-dacf-4e10-9c2a-4d961c6bedfe
+		summarizeBy: none
+		sourceColumn: CUSTOMER_COUNT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · TARGETS] Sum of targets
+	column TARGET_TOTAL
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 852d947e-9045-4b57-98f6-475de7f88c9f
+		summarizeBy: none
+		sourceColumn: TARGET_TOTAL
+		displayFolder: TARGETS
+
+		annotation SummarizationSetBy = Automatic
+
+	partition SV_V2_MANY_TO_MANY = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    DbRows = Table.SelectRows(Source, each [name] = "TPCH_RICH_DB"),
+				    TPCH_RICH_DB_DB = if Table.IsEmpty(DbRows)
+				        then error Error.Record("DataSource.Error", "Database 'TPCH_RICH_DB' not found - it may have been dropped or renamed, or your role may not have access")
+				        else DbRows{0}[Data],
+				    SchemaRows = Table.SelectRows(TPCH_RICH_DB_DB, each [name] = "TPCH_RICH_SVS_V2"),
+				    TPCH_RICH_SVS_V2_Schema = if Table.IsEmpty(SchemaRows)
+				        then error Error.Record("DataSource.Error", "Schema 'TPCH_RICH_DB.TPCH_RICH_SVS_V2' not found - it may have been dropped or renamed, or your role may not have access")
+				        else SchemaRows{0}[Data],
+				    ViewRows = Table.SelectRows(TPCH_RICH_SVS_V2_Schema, each [name] = "SV_V2_MANY_TO_MANY"),
+				    SV_V2_MANY_TO_MANY1 = if Table.IsEmpty(ViewRows)
+				        then error Error.Record("DataSource.Error", "Semantic view 'TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_MANY_TO_MANY' not found - it may have been dropped or renamed, or your role may not have access")
+				        else ViewRows{0}[Data]
+				in
+				    SV_V2_MANY_TO_MANY1
+
+	annotation PBI_ResultType = Table

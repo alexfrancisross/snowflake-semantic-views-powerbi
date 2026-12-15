@@ -1,0 +1,182 @@
+/// v3.4.0 fixture: synonyms, comments, named filters, sample values, tags, private fact, derived metric. Tables: CUSTOMER (PK C_CUSTKEY), NATION (PK N_NATIONKEY), ORDERS (PK O_ORDERKEY), REGION (PK R_REGIONKEY). Relationships: CUSTOMER → NATION, NATION → REGION, ORDERS → CUSTOMER. Filters: ORDERS.HIGH_VALUE, ORDERS.IS_OPEN, ORDERS.URGENT_ONLY
+table SV_V2_ORDERS
+	lineageTag: c20bd490-5254-41bf-b9d7-d23bb3758511
+
+	/// [Filter · ORDERS] Only open orders · Condition: O_ORDERSTATUS = 'O'
+	column IS_OPEN
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 74dc4026-1eb2-4183-9d66-ff0c2ed352ad
+		summarizeBy: none
+		sourceColumn: IS_OPEN
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · CUSTOMER] Market segment · Synonyms: segment
+	column MARKET_SEGMENT
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 8badd0f9-57ef-408e-81a7-1199a8350f9d
+		summarizeBy: none
+		sourceColumn: MARKET_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · NATION] Nation name · Synonyms: country
+	column NATION_NAME
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 740625c8-2bbb-4f38-b65d-1ed506e3baa0
+		summarizeBy: none
+		sourceColumn: NATION_NAME
+		displayFolder: NATION
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · ORDERS] Order priority (1-URGENT to 5-LOW)
+	column ORDER_PRIORITY
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: edff6c6f-e332-42d3-81c5-445a5d5b9364
+		summarizeBy: none
+		sourceColumn: ORDER_PRIORITY
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · ORDERS] Order status: F=Fulfilled, O=Open, P=Pending · Synonyms: status, fulfilment state
+	column ORDER_STATUS
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 7a52bcb4-16e6-4129-aff5-7f5dd3b7eeee
+		summarizeBy: none
+		sourceColumn: ORDER_STATUS
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · ORDERS] Year the order was placed
+	column ORDER_YEAR
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 05b5fe8d-43d1-4168-aa7d-9ba2b351e235
+		summarizeBy: none
+		sourceColumn: ORDER_YEAR
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · REGION] Region name · Synonyms: geo, territory
+	column REGION_NAME
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: feaed969-4619-49f6-9239-6514ebafebe6
+		summarizeBy: none
+		sourceColumn: REGION_NAME
+		displayFolder: REGION
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · CUSTOMER] Number of customers
+	column CUSTOMER_COUNT
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: e8f65ed1-1e14-438f-ac04-5ff7d3ecfe41
+		summarizeBy: none
+		sourceColumn: CUSTOMER_COUNT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · ORDERS] Number of orders · Synonyms: number of orders
+	column ORDER_COUNT
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 73794d49-1b70-4c2a-bdd4-728fb03b7c09
+		summarizeBy: none
+		sourceColumn: ORDER_COUNT
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · derived] Derived: revenue divided by customer count
+	column REVENUE_PER_CUSTOMER
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 67a03b81-683e-40bf-b1dc-76e5d6ba0eab
+		summarizeBy: none
+		sourceColumn: REVENUE_PER_CUSTOMER
+		displayFolder: Derived metrics
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · ORDERS] Total order value in dollars · Synonyms: sales, revenue
+	column TOTAL_REVENUE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: b52598b0-c540-4527-a13c-5b91334cdb10
+		summarizeBy: none
+		sourceColumn: TOTAL_REVENUE
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Filter · ORDERS] Orders over 300,000 · Condition: O_TOTALPRICE > 300000
+	column HIGH_VALUE
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 96595d33-8c51-45ed-87e7-7908aa9d57d8
+		summarizeBy: none
+		sourceColumn: HIGH_VALUE
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Fact · ORDERS] Order total price · Synonyms: order value
+	column ORDER_PRICE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 87cc2118-83f5-4794-8ae8-2b5c13560c1f
+		summarizeBy: none
+		sourceColumn: ORDER_PRICE
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Filter · ORDERS] Only urgent orders · Condition: O_ORDERPRIORITY = '1-URGENT'
+	column URGENT_ONLY
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: 15f35fe1-7d98-4764-a025-fe114a318573
+		summarizeBy: none
+		sourceColumn: URGENT_ONLY
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	partition SV_V2_ORDERS = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    DbRows = Table.SelectRows(Source, each [name] = "TPCH_RICH_DB"),
+				    TPCH_RICH_DB_DB = if Table.IsEmpty(DbRows)
+				        then error Error.Record("DataSource.Error", "Database 'TPCH_RICH_DB' not found - it may have been dropped or renamed, or your role may not have access")
+				        else DbRows{0}[Data],
+				    SchemaRows = Table.SelectRows(TPCH_RICH_DB_DB, each [name] = "TPCH_RICH_SVS_V2"),
+				    TPCH_RICH_SVS_V2_Schema = if Table.IsEmpty(SchemaRows)
+				        then error Error.Record("DataSource.Error", "Schema 'TPCH_RICH_DB.TPCH_RICH_SVS_V2' not found - it may have been dropped or renamed, or your role may not have access")
+				        else SchemaRows{0}[Data],
+				    ViewRows = Table.SelectRows(TPCH_RICH_SVS_V2_Schema, each [name] = "SV_V2_ORDERS"),
+				    SV_V2_ORDERS1 = if Table.IsEmpty(ViewRows)
+				        then error Error.Record("DataSource.Error", "Semantic view 'TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ORDERS' not found - it may have been dropped or renamed, or your role may not have access")
+				        else ViewRows{0}[Data]
+				in
+				    SV_V2_ORDERS1
+
+	annotation PBI_ResultType = Table

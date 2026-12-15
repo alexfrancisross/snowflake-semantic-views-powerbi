@@ -1,0 +1,80 @@
+/// v3.4.0 fixture: LOD metric (preview). Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER
+table SV_V2_LOD
+	lineageTag: da7451ab-2369-4729-9e70-c96e2564b2f2
+
+	/// [Dimension · CUSTOMER] Customer key
+	column CUSTOMER_KEY
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: e350209f-da79-434a-a0fe-789d36a23f77
+		summarizeBy: none
+		sourceColumn: CUSTOMER_KEY
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · CUSTOMER] Market segment
+	column MARKET_SEGMENT
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 6677359e-04eb-4aae-9542-a66a89494956
+		summarizeBy: none
+		sourceColumn: MARKET_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · derived] Derived LOD: orders per customer, averaged at the query grain
+	column AVG_ORDERS_PER_CUSTOMER
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 938801d2-cb4c-4400-9849-b7a68e0aaad9
+		summarizeBy: none
+		sourceColumn: AVG_ORDERS_PER_CUSTOMER
+		displayFolder: Derived metrics
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · ORDERS] Number of orders
+	column ORDER_COUNT
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 753ae91c-9692-4aa1-9581-6fe8fa3e6c39
+		summarizeBy: none
+		sourceColumn: ORDER_COUNT
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Fact · ORDERS] Order key
+	column ORDER_KEY
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 96095bec-13b9-4ad6-b0a9-e3f5c178d95f
+		summarizeBy: none
+		sourceColumn: ORDER_KEY
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	partition SV_V2_LOD = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    DbRows = Table.SelectRows(Source, each [name] = "TPCH_RICH_DB"),
+				    TPCH_RICH_DB_DB = if Table.IsEmpty(DbRows)
+				        then error Error.Record("DataSource.Error", "Database 'TPCH_RICH_DB' not found - it may have been dropped or renamed, or your role may not have access")
+				        else DbRows{0}[Data],
+				    SchemaRows = Table.SelectRows(TPCH_RICH_DB_DB, each [name] = "TPCH_RICH_SVS_V2"),
+				    TPCH_RICH_SVS_V2_Schema = if Table.IsEmpty(SchemaRows)
+				        then error Error.Record("DataSource.Error", "Schema 'TPCH_RICH_DB.TPCH_RICH_SVS_V2' not found - it may have been dropped or renamed, or your role may not have access")
+				        else SchemaRows{0}[Data],
+				    ViewRows = Table.SelectRows(TPCH_RICH_SVS_V2_Schema, each [name] = "SV_V2_LOD"),
+				    SV_V2_LOD1 = if Table.IsEmpty(ViewRows)
+				        then error Error.Record("DataSource.Error", "Semantic view 'TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_LOD' not found - it may have been dropped or renamed, or your role may not have access")
+				        else ViewRows{0}[Data]
+				in
+				    SV_V2_LOD1
+
+	annotation PBI_ResultType = Table

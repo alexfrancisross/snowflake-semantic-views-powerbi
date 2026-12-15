@@ -1,0 +1,7 @@
+// LOD FIXED DIMENSIONS (PrPr): orders per customer, averaged by segment
+EVALUATE
+SUMMARIZECOLUMNS(
+    SV_V2_LOD[MARKET_SEGMENT],
+    "Orders per customer", SUM(SV_V2_LOD[AVG_ORDERS_PER_CUSTOMER])
+)
+ORDER BY SV_V2_LOD[MARKET_SEGMENT]

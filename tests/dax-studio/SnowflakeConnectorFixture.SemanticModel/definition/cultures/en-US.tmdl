@@ -1,2 +1,183 @@
 cultureInfo en-US
 
+	linguisticMetadata =
+			{
+			  "Version": "1.0.0",
+			  "Language": "en-US",
+			  "Entities": {
+			    "sv_v2_orders.market_segment": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "SV_V2_ORDERS",
+			          "ConceptualProperty": "MARKET_SEGMENT"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "market segment": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "segment": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "sv_v2_orders.nation_name": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "SV_V2_ORDERS",
+			          "ConceptualProperty": "NATION_NAME"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "nation name": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "country": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "sv_v2_orders.order_status": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "SV_V2_ORDERS",
+			          "ConceptualProperty": "ORDER_STATUS"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "order status": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "status": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "fulfilment state": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "sv_v2_orders.region_name": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "SV_V2_ORDERS",
+			          "ConceptualProperty": "REGION_NAME"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "region name": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "geo": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "territory": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "sv_v2_orders.order_count": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "SV_V2_ORDERS",
+			          "ConceptualProperty": "ORDER_COUNT"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "order count": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "number of orders": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "sv_v2_orders.total_revenue": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "SV_V2_ORDERS",
+			          "ConceptualProperty": "TOTAL_REVENUE"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "total revenue": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "sales": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        },
+			        {
+			          "revenue": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    },
+			    "sv_v2_orders.order_price": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "SV_V2_ORDERS",
+			          "ConceptualProperty": "ORDER_PRICE"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "order price": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "order value": {
+			            "Type": "Noun",
+			            "State": "Authored"
+			          }
+			        }
+			      ]
+			    }
+			  }
+			}
+		contentType: json
+

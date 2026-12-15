@@ -1,0 +1,83 @@
+/// v3.4.0 fixture: semi-additive metric. Tables: BALANCES
+table SV_V2_SEMI_ADDITIVE
+	lineageTag: cd052af3-b455-492e-acfd-b1fbc4525ecf
+
+	/// [Dimension · BALANCES] Account
+	column ACCOUNT_ID_DIM
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 85014425-1f2a-4442-b398-1d18413cb43f
+		summarizeBy: none
+		sourceColumn: ACCOUNT_ID_DIM
+		displayFolder: BALANCES
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · BALANCES] Region
+	column REGION_NAME
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 80a2d58c-b6ca-4fed-8111-5f8249b264b8
+		summarizeBy: none
+		sourceColumn: REGION_NAME
+		displayFolder: BALANCES
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · BALANCES] Snapshot date
+	column SNAPSHOT_MONTH
+		dataType: dateTime
+		formatString: Long Date
+		sourceProviderType: date
+		lineageTag: 688d0d19-f512-403f-8390-8e17eb8d89cf
+		summarizeBy: none
+		sourceColumn: SNAPSHOT_MONTH
+		displayFolder: BALANCES
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	/// [Metric · BALANCES] Latest snapshot balance (not summed over time) · Not additive over: SNAPSHOT_MONTH
+	column CLOSING_BALANCE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 58101b01-29bc-4267-932f-6dffb180e5f9
+		summarizeBy: none
+		sourceColumn: CLOSING_BALANCE
+		displayFolder: BALANCES
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · BALANCES] Naive sum over all snapshots
+	column SUMMED_BALANCE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 058832a7-1647-4723-99f2-cddbaf7a4ea3
+		summarizeBy: none
+		sourceColumn: SUMMED_BALANCE
+		displayFolder: BALANCES
+
+		annotation SummarizationSetBy = Automatic
+
+	partition SV_V2_SEMI_ADDITIVE = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    DbRows = Table.SelectRows(Source, each [name] = "TPCH_RICH_DB"),
+				    TPCH_RICH_DB_DB = if Table.IsEmpty(DbRows)
+				        then error Error.Record("DataSource.Error", "Database 'TPCH_RICH_DB' not found - it may have been dropped or renamed, or your role may not have access")
+				        else DbRows{0}[Data],
+				    SchemaRows = Table.SelectRows(TPCH_RICH_DB_DB, each [name] = "TPCH_RICH_SVS_V2"),
+				    TPCH_RICH_SVS_V2_Schema = if Table.IsEmpty(SchemaRows)
+				        then error Error.Record("DataSource.Error", "Schema 'TPCH_RICH_DB.TPCH_RICH_SVS_V2' not found - it may have been dropped or renamed, or your role may not have access")
+				        else SchemaRows{0}[Data],
+				    ViewRows = Table.SelectRows(TPCH_RICH_SVS_V2_Schema, each [name] = "SV_V2_SEMI_ADDITIVE"),
+				    SV_V2_SEMI_ADDITIVE1 = if Table.IsEmpty(ViewRows)
+				        then error Error.Record("DataSource.Error", "Semantic view 'TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_SEMI_ADDITIVE' not found - it may have been dropped or renamed, or your role may not have access")
+				        else ViewRows{0}[Data]
+				in
+				    SV_V2_SEMI_ADDITIVE1
+
+	annotation PBI_ResultType = Table

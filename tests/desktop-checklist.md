@@ -1,0 +1,37 @@
+# Power BI Desktop checks for a release (VM, Desktop 2.160)
+
+The automated suites (RunUnitTests, PQTest 01-06, `pytest tests/integration streamlit/tests`)
+run without Desktop. These checks need a person at Desktop. Put screenshots in
+`tests/dax-studio/results/`.
+
+## Setup (once per VM)
+
+1. Install the new MSI (`connector\SnowflakeSemanticViewsConnector.msi`), or run
+   `connector\build.ps1 -Deploy`.
+2. File > Options > Security > Data Extensions: "Allow any extension to load without validation".
+3. Restart Desktop.
+
+## Checks
+
+| # | Check | Pass when |
+|---|---|---|
+| 1 | Get Data > search "Snowflake Semantic Views" | The new hexagon icon shows in Get Data, the Navigator and Data source settings. Add/Remove Programs shows it too. |
+| 2 | Navigator > `TPCH_RICH_DB` > `TPCH_RICH_SVS_V2` | `SV_V2_VARIABLES (parameters)` and `SV_V2_REQUIRED_VAR (parameters)` appear as function items next to the views. |
+| 3 | Preview `SV_SUPPLY_CHAIN` and `SV_LINEITEM_DETAIL` | Previews load (Phase 0 couldn't reproduce the README's "Preview Errors for Complex Semantic Views"). If they do, drop that limitation from the README. |
+| 4 | Load `SV_V2_ORDERS` in DirectQuery, hover a field in the Fields pane | The tooltip shows the description, e.g. `[Dimension · ORDERS] Order status: ... · Synonyms: status, fulfilment state`. |
+| 5 | Slicer on `URGENT_ONLY`, select TRUE; table of `REGION_NAME`, `ORDER_COUNT` | Counts match `test_named_filter` in `tests/integration/test_oracle.py`. |
+| 6 | Dynamic M parameter: open `tests/dax-studio/SnowflakeConnectorFixture.pbip`, add a disconnected table of prices, bind `MinPrice` to its column (Model view > column > Advanced > Bind to parameter), slicer on it | Changing the slicer changes `SV_V2_VARIABLES_PARAM` PRICE_TIER totals. At 300000: PREMIUM 28,824,562,037.13. |
+| 7 | Card on `SV_V2_REQUIRED_VAR (parameters)` invoked with no value | Error: "Set a value for the required semantic view variable TARGET_YEAR." |
+| 8 | Generate a PBIT from the Streamlit app for `SV_V2_ORDERS`, open it | It opens, refreshes, shows descriptions, display folders by logical table, and Q&A finds "sales" (a synonym of TOTAL_REVENUE). |
+
+## DAX three-way diff
+
+With the fixture `.pbip` open (complete the connector's PAT prompt):
+
+```
+uvx --from "Z:\Snowflake\Repos\pbi-sv-reconcile[windows]" pbisv run --dax-dir tests\dax-studio\queries --pbi-local auto --skip-sql
+```
+
+Queries 18-30 cover the v3.4.0 features. The XMLA leg (B) needs the fixture views attached
+to the XMLA endpoint, which changes a shared endpoint: confirm before running
+`ALTER XMLA ENDPOINT ... ADD SEMANTIC VIEW`.
