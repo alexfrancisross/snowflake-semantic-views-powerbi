@@ -1,0 +1,1 @@
+[ Rows = {[ MARKET_SEGMENT = "AUTOMOBILE", Value = 150 ] , [ MARKET_SEGMENT = "BUILDING", Value = 200 ] , [ MARKET_SEGMENT = "FURNITURE", Value = 400 ] , [ MARKET_SEGMENT = "HOUSEHOLD", Value = 400 ] , [ MARKET_SEGMENT = "MACHINERY", Value = 510 ] } , Description = "[Metric · TARGETS] Sum of targets" ] 

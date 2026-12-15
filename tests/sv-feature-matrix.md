@@ -94,6 +94,19 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
 - `ExecuteMetadataQuery` (ADBC) returns `DESCRIBE SEMANTIC VIEW` rows unchanged, with lowercase
   column names (`tests/pqtest/queries/02-metadata/SV-V2-Describe-Schema`).
 
+- `SHOW SEMANTIC VARIABLES IN SCHEMA` lists variables alphabetically with `data_type` and
+  `default_value` (NULL = required). The `(parameters)` function's arguments follow this order.
+- Variables mode (`SEMANTIC_VIEW(... VARIABLES ...)` inside the outer wrapper) returns the
+  oracle values for NUMBER, DATE, VARCHAR, BOOLEAN and a required variable
+  (`03-data/SV-V2-Variables-*`, `SV-V2-RequiredVariable`, `tests/integration/test_oracle.py`).
+- With no variable values the `(parameters)` item returns exactly what the plain item does.
+- A filter on a `Table.Group` output column (`[Revenue] > 0`) used to fail in both paths
+  (000990 / 000904 from the inner `WHERE`). Fixed: such filters go after aggregation.
+- Ad-hoc `WITH ... AS SEMANTIC VIEW` through `SnowflakeSemanticViews.Query` still fails with a
+  syntax error on this account (`06-preview/Preview-AdHocSemanticView`).
+- `'a\%b' LIKE ... ESCAPE '\\'`: Snowflake string literals treat backslash as an escape, so the
+  connector's LIKE escaping only works when `FormatSqlValue` doubles backslashes (fixed in 3.4.0).
+
 ## Still to answer on the VM (Power BI Desktop 2.160)
 
 - Does Desktop show `Documentation.FieldDescription` from a custom connector's DirectQuery table

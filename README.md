@@ -89,6 +89,8 @@ root/
 
 - **DirectQuery Support** - Query Snowflake in real-time. No scheduled refreshes, no stale data.
 - **Full Semantic Views Support** - Works with DIMENSIONS, METRICS, and FACTS as defined in your semantic layer.
+- **Semantic Metadata** - Comments, synonyms and sample values from `DESCRIBE SEMANTIC VIEW` appear as field descriptions; named filters (`LABELS = (FILTER)`) work as boolean columns.
+- **Variables** - Set semantic view variables from Power Query or a slicer through the `(parameters)` navigator item.
 - **Multiple Authentication Methods** - OAuth, username/password, and key-pair authentication.
 - **Enterprise-Ready Installer** - MSI package for IT-managed deployments with silent install support.
 - **PBIT Generator** - Companion Streamlit app that creates ready-to-use Power BI template files.
@@ -143,6 +145,21 @@ If you prefer manual installation or need to install on a non-standard path:
 7. Select the semantic view and click **Load** or **Transform Data**
 
 The connector automatically detects dimensions, metrics, and facts from your semantic view metadata. Just drag fields onto your report and the connector handles the SQL translation behind the scenes.
+
+### Semantic view variables
+
+A semantic view that declares `VARIABLES` gets a second navigator item, **`<view> (parameters)`**. It is a function with one optional parameter per variable, typed from the variable's data type (NUMBER → number, DATE → date, BOOLEAN → true/false, anything else → text):
+
+```m
+SV = Source{[name = "MY_DB"]}[Data]{[name = "MY_SCHEMA"]}[Data],
+Orders = SV{[name = "SV_ORDERS (parameters)"]}[Data](#date(1996, 6, 30), null, null, 300000)
+```
+
+- Parameters are listed in the order of `SHOW SEMANTIC VARIABLES` (alphabetical). Leave a parameter empty (`null`) to use the variable's default.
+- A variable with no default must be set; otherwise the query fails before it reaches Snowflake with a message naming the variable.
+- To set a variable from a slicer, create a Power Query parameter, pass it to the function, and [bind it to a field](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-dynamic-m-query-parameters) (dynamic M parameter).
+- The plain `<view>` item is unchanged and always uses the defaults, so existing reports keep working.
+- The `(parameters)` item lists dimensions and metrics only: Snowflake's `SEMANTIC_VIEW()` clause, which is the only place variables can be set, can't return facts next to them. Distinct counts, row counts and other aggregates of dimensions aren't available on this item either; use the view's metrics.
 
 ## Building the Connector from Source
 
@@ -443,7 +460,7 @@ You can also use "Analyze in Excel" to create PivotTables connected to your sema
 
 ## Version
 
-3.3.2
+3.4.0
 
 See [CHANGELOG.md](CHANGELOG.md) for release history.
 

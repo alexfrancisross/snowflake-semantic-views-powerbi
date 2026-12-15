@@ -1,11 +1,11 @@
 // SnowflakeSemanticViews Power BI Connector
-// Version 3.3.2
+// Version 3.4.0
 //
 // Connects to Snowflake Semantic Views with full DirectQuery support.
 // Supports PAT, KeyPair, and Microsoft Account (OAuth) authentication.
 // Uses ADBC (Arrow Database Connectivity) for query execution.
 
-[Version = "3.3.2"]
+[Version = "3.4.0"]
 section SnowflakeSemanticViews;
 
 // =============================================================================
@@ -80,7 +80,7 @@ DescribeParser = Extension.LoadFunction("DescribeParser.pqm");
 // =============================================================================
 // Connector version for the query tag, ADBC app name and Get Data text.
 // Keep in step with [Version] above (which must be a literal).
-CONNECTOR_VERSION = "3.3.2";
+CONNECTOR_VERSION = "3.4.0";
 
 // Column kinds (from semantic view metadata)
 KIND_DIMENSION = "DIMENSION";
@@ -252,6 +252,41 @@ GetAuthToken = (credentials as record) as record =>
 //
 // Main Connector Function
 //
+// Native query passthrough (F5): run a SELECT ... FROM SEMANTIC_VIEW(...) statement, or an
+// ad-hoc WITH ... AS SEMANTIC VIEW query, as written. It doesn't fold: Power Query
+// transforms after it run locally. Shares the Contents credential (same server and warehouse).
+SnowflakeSemanticViewsQueryType = type function (
+    server as (type text meta [
+        Documentation.FieldCaption = "Server",
+        Documentation.SampleValues = {"xy12345.snowflakecomputing.com"}
+    ]),
+    warehouse as (type text meta [
+        Documentation.FieldCaption = "Warehouse",
+        Documentation.SampleValues = {"COMPUTE_WH"}
+    ]),
+    query as (type text meta [
+        DataSource.Path = false,
+        Documentation.FieldCaption = "Semantic view query",
+        Documentation.FieldDescription = "A SELECT ... FROM SEMANTIC_VIEW(...) statement, or WITH ... AS SEMANTIC VIEW",
+        Formatting.IsMultiLine = true,
+        Formatting.IsCode = true
+    ]),
+    // role stays in the data source path, as in Contents, so both share one credential
+    optional role as (type text meta [
+        Documentation.FieldCaption = "Role (optional)"
+    ])
+) as table meta [
+    Documentation.Name = "Snowflake Semantic Views query",
+    Documentation.LongDescription = "Runs a SEMANTIC_VIEW() query as written. The result doesn't fold, so filter and aggregate inside the query."
+];
+
+[DataSource.Kind="SnowflakeSemanticViews"]
+shared SnowflakeSemanticViews.Query = Value.ReplaceType(
+    (server as text, warehouse as text, query as text, optional role as text) as table =>
+        SnowflakeSemanticViewsSession(server, warehouse, role, null, null, null, null, false, query),
+    SnowflakeSemanticViewsQueryType
+);
+
 [DataSource.Kind="SnowflakeSemanticViews", Publish="SnowflakeSemanticViews.Publish"]
 shared SnowflakeSemanticViews.Contents = Value.ReplaceType(
     SnowflakeSemanticViewsImpl,
@@ -368,6 +403,7 @@ SnowflakeSemanticViewsType =
 // NOTE: server and warehouse are REQUIRED parameters
 //       This ensures Power BI shows parameter dialog BEFORE authentication
 //
+// Contents: the public signature (Value.ReplaceType needs the same parameter count)
 SnowflakeSemanticViewsImpl = (
     server as text,
     warehouse as text,
@@ -377,6 +413,21 @@ SnowflakeSemanticViewsImpl = (
     optional useHighPrecision as logical,
     optional dateTimePrecision as text,
     optional describeMetadata as logical
+) as table =>
+    SnowflakeSemanticViewsSession(server, warehouse, role, connectionTimeout, commandTimeout,
+        useHighPrecision, dateTimePrecision, describeMetadata, null);
+
+SnowflakeSemanticViewsSession = (
+    server as text,
+    warehouse as text,
+    optional role as text,
+    optional connectionTimeout as number,
+    optional commandTimeout as number,
+    optional useHighPrecision as logical,
+    optional dateTimePrecision as text,
+    optional describeMetadata as logical,
+    // Internal: set by SnowflakeSemanticViews.Query to run a statement instead of navigating
+    optional nativeQuery as text
 ) as table =>
     let
         // Get credentials - server and warehouse are guaranteed to be present
@@ -723,7 +774,32 @@ SnowflakeSemanticViewsImpl = (
                                     // Generate inner query with AGG() functions
                                     // LIMIT is pushed inside the query for efficiency
                                     // Note: Large semantic views (SF100+) require appropriate warehouse sizing
-                                    innerSQL = GenerateSemanticViewQuery(
+                                    // The (parameters) item sets variables, which only SEMANTIC_VIEW() accepts.
+                                    // A required variable with no value fails here rather than in Snowflake.
+                                    isVariablesMode = state[VariableValues]? <> null,
+                                    variableDefinitions = if isVariablesMode then ViewVariableDefinitions(state) else {},
+                                    missingVariables = if isVariablesMode then
+                                        CheckRequiredVariables(variableDefinitions, state[VariableValues]) else null,
+
+                                    innerSQL = if missingVariables <> null then error missingVariables
+                                    else if isVariablesMode then GenerateSemanticViewClauseQuery(
+                                        state[QualifiedName],
+                                        selectedColumns,
+                                        state[Metadata],
+                                        variableDefinitions,
+                                        state[VariableValues],
+                                        state[Limit]?,
+                                        state[Skip]?,
+                                        state[OrderBy]?,
+                                        state[AliasMap]?,
+                                        filterConditions,
+                                        state[Distinct]?,
+                                        state[DistinctCountMap]?,
+                                        state[StatisticalFuncMap]?,
+                                        state[RowCountMap]?,
+                                        state[ComputedColumns]?
+                                    )
+                                    else GenerateSemanticViewQuery(
                                         state[QualifiedName],
                                         selectedColumns,
                                         state[Metadata],
@@ -1339,7 +1415,11 @@ SnowflakeSemanticViewsImpl = (
                     "IsLeaf"
                 )
             in
-                navTable,
+                // SHOW DATABASES above is never evaluated for a native query (M is lazy)
+                if nativeQuery <> null then
+                    TransformComplexColumns(context[ExecuteQuery](ValidateNativeQuery(nativeQuery)))
+                else
+                    navTable,
 
         GetSchemasForDatabase = (context as record, database as text) as table =>
             let
@@ -1509,8 +1589,47 @@ SnowflakeSemanticViewsImpl = (
                     else
                         GetTableData(context, database, schema, [name], [IsSemantic])),
 
+                // Semantic view variables: one "<view> (parameters)" function item per view that
+                // has any, so a dynamic M parameter can set them. Accounts without variables
+                // support (or no access) just get no extra items.
+                variablesAttempt = try Table.Buffer(context[ExecuteMetadataQuery](
+                    "SHOW SEMANTIC VARIABLES IN SCHEMA " & qualifiedSchema)),
+                variableRows = if variablesAttempt[HasError] then {}
+                    else Table.ToRecords(Table.TransformColumnNames(variablesAttempt[Value], Text.Lower)),
+                variablesByView = List.Accumulate(variableRows, [], (acc, row) =>
+                    let
+                        viewName = row[semantic_view_name]? ?? "",
+                        definition = [
+                            Name = row[name]?,
+                            DataType = row[data_type]?,
+                            Default = row[default_value]?,
+                            Required = row[default_value]? = null,
+                            Comment = row[comment]?
+                        ]
+                    in
+                        if viewName = "" or definition[Name] = null then acc
+                        else Record.Combine({acc, Record.AddField([], viewName,
+                            Record.FieldOrDefault(acc, viewName, {}) & {definition})})),
+                parameterItems = List.Transform(
+                    List.Select(Record.FieldNames(variablesByView), each List.Contains(semanticNames, _)),
+                    (viewName) => [
+                        name = viewName & PARAMETERS_ITEM_SUFFIX,
+                        IsSemantic = true,
+                        ObjectType = OBJECT_SEMANTIC_VIEW,
+                        ItemKind = "Function",
+                        ItemName = "Function",
+                        IsLeaf = true,
+                        IsDisabled = false,
+                        DisabledReason = null,
+                        Data = BuildVariablesFunction(viewName, Record.Field(variablesByView, viewName),
+                            (values) => GetTableData(context, database, schema, viewName, true,
+                                values, Record.Field(variablesByView, viewName)))
+                    ]),
+                tablesWithParameters = if List.IsEmpty(parameterItems) then tablesNav
+                    else Table.Sort(Table.Combine({tablesNav, Table.FromRecords(parameterItems, null, MissingField.UseNull)}), {"name"}),
+
                 navTable = Table.ToNavigationTable(
-                    tablesNav,
+                    tablesWithParameters,
                     {"name"},
                     "name",
                     "Data",
@@ -1521,7 +1640,8 @@ SnowflakeSemanticViewsImpl = (
             in
                 navTable,
 
-        GetTableData = (context as record, database as text, schema as text, table as text, isSemantic as logical) as table =>
+        GetTableData = (context as record, database as text, schema as text, table as text, isSemantic as logical,
+            optional variableValues as nullable record, optional variableDefinitions as nullable list) as table =>
             let
                 _ = Diagnostics.Trace(TraceLevel.Information,
                     "SemanticView/GetTableData/START",
@@ -1533,7 +1653,10 @@ SnowflakeSemanticViewsImpl = (
                     // SEMANTIC VIEW: Use Table.View with handlers for DirectQuery
                     let
                         model = GetSemanticViewModel(context, qualifiedName),
-                        metadata = model[Metadata],
+                        // SEMANTIC_VIEW() can't return facts next to dimensions or metrics, so the
+                        // (parameters) item lists only dimensions and metrics
+                        metadata = if variableValues = null then model[Metadata]
+                            else List.Select(model[Metadata], each [ColumnKind] <> KIND_FACT),
                         viewMeta = model[ViewMeta],
 
                         // FIX: Pre-extract metric names for position-based mapping fallback
@@ -1566,7 +1689,10 @@ SnowflakeSemanticViewsImpl = (
                             // Preview optimization: cached high-cardinality dimension filter info
                             PreviewFilterInfo = previewFilterInfo,
                             // DESCRIBE SEMANTIC VIEW model (empty when DESCRIBE is off or failed)
-                            ViewMeta = viewMeta
+                            ViewMeta = viewMeta,
+                            // Set only by the (parameters) item: variable values by name (null = default)
+                            VariableValues = variableValues,
+                            VariableDefinitions = variableDefinitions ?? {}
                         ],
 
                         _ = Diagnostics.Trace(TraceLevel.Information,
@@ -2774,7 +2900,7 @@ GenerateSemanticViewQuery = (qualifiedName as text, selectedColumns as list, met
         // Partition filter conditions: METRIC filters go to outer query, DIMENSION/FACT to inner WHERE
         // Snowflake Semantic Views don't allow METRIC columns in WHERE clause
         partitionedFilters = if filterConditions <> null and not List.IsEmpty(filterConditions) then
-            PartitionFilterConditions(filterConditions, metadataByName)
+            PartitionFilterConditions(filterConditions, metadataByName, aliasMap)
         else
             [WhereConditions = {}, MetricConditions = {}],
 
@@ -2882,6 +3008,200 @@ GenerateSemanticViewQuery = (qualifiedName as text, selectedColumns as list, met
     in
         baseSql;
 
+// =============================================================================
+// SEMANTIC_VIEW() CLAUSE QUERIES (semantic view variables)
+// =============================================================================
+// Variables can only be set inside SEMANTIC_VIEW(... VARIABLES name => value), so a query
+// with variable values uses this generator instead of GenerateSemanticViewQuery. Every
+// other query keeps the standard SQL AGG() form unchanged.
+
+// M type for a variable's Snowflake data type (the (parameters) function's argument types)
+MapVariableType = (dataType as nullable text) as type =>
+    let upper = Text.Upper(dataType ?? "")
+    in if Text.StartsWith(upper, "NUMBER") or Text.StartsWith(upper, "DECIMAL") or Text.StartsWith(upper, "NUMERIC")
+            or Text.StartsWith(upper, "INT") or Text.StartsWith(upper, "FLOAT") or Text.StartsWith(upper, "DOUBLE")
+            or Text.StartsWith(upper, "REAL") or Text.StartsWith(upper, "BIGINT") or Text.StartsWith(upper, "SMALLINT") then type nullable number
+        else if upper = "DATE" then type nullable date
+        else if Text.StartsWith(upper, "TIMESTAMP_TZ") then type nullable datetimezone
+        else if Text.StartsWith(upper, "TIMESTAMP") or upper = "DATETIME" then type nullable datetime
+        else if upper = "TIME" then type nullable time
+        else if upper = "BOOLEAN" then type nullable logical
+        else type nullable text;
+
+// The passthrough only runs queries over semantic views: a SELECT that reads
+// SEMANTIC_VIEW(...), or a WITH that defines an ad-hoc AS SEMANTIC VIEW. Leading
+// comments and a trailing semicolon are allowed. Returns the statement to run.
+ValidateNativeQuery = (sql as text) as text =>
+    let
+        lines = Lines.FromText(Text.Trim(sql)),
+        withoutComments = List.Select(lines, each not Text.StartsWith(Text.TrimStart(_), "--")),
+        statement = Text.TrimEnd(Text.Trim(Text.Combine(withoutComments, "#(lf)")), {";", " ", "#(lf)", "#(cr)", "#(tab)"}),
+        words = List.Select(Text.SplitAny(Text.Upper(statement), " #(lf)#(cr)#(tab)"), each _ <> ""),
+        normalised = " " & Text.Combine(words, " ") & " ",
+        first = List.First(words, ""),
+        readsSemanticView = Text.Contains(Text.Remove(normalised, {" "}), "SEMANTIC_VIEW("),
+        definesSemanticView = Text.Contains(normalised, " AS SEMANTIC VIEW "),
+        isAllowed = (first = "SELECT" and readsSemanticView)
+            or (first = "WITH" and (readsSemanticView or definesSemanticView))
+    in
+        if isAllowed then statement
+        else error Error.Record(ERROR_EXPRESSION,
+            "SnowflakeSemanticViews.Query runs semantic view queries only: SELECT ... FROM SEMANTIC_VIEW(...) or WITH ... AS SEMANTIC VIEW. "
+                & "Use SnowflakeSemanticViews.Contents to browse views, or the Snowflake connector for other SQL.");
+
+// Navigation item name suffix for a semantic view's variables function
+PARAMETERS_ITEM_SUFFIX = " (parameters)";
+
+// The (parameters) item: a function with one optional typed argument per variable.
+// getTable receives a record of values by variable name (null = use the default).
+BuildVariablesFunction = (viewName as text, definitions as list, getTable as function) as function =>
+    let
+        parameterType = (d) => MapVariableType(d[DataType]) meta [
+            Documentation.FieldCaption = d[Name],
+            Documentation.FieldDescription = Text.Combine(List.RemoveNulls({
+                d[Comment],
+                if d[Required] then "Required." else "Default: " & Text.From(d[Default]) & "."
+            }), " ")
+        ],
+        names = List.Transform(definitions, each [Name]),
+        functionType = Type.ForFunction([
+            ReturnType = type table,
+            Parameters = Record.FromList(List.Transform(definitions, parameterType), names)
+        ], 0) meta [
+            Documentation.Name = viewName & PARAMETERS_ITEM_SUFFIX,
+            Documentation.LongDescription = "Query " & viewName & " with semantic view variables set. "
+                & "Leave a parameter empty to use its default. Bind a dynamic M parameter to set one from a slicer."
+        ],
+        invoke = (args as list) => getTable(Record.FromList(
+            List.Transform(List.Positions(names), (i) => if i < List.Count(args) then args{i} else null), names))
+    in
+        Function.From(functionType, invoke);
+
+// SQL literal for a variable value, cast to the variable's declared type
+FormatVariableLiteral = (value as any, dataType as nullable text) as text =>
+    let
+        literal = if value is date then "'" & Date.ToText(value, "yyyy-MM-dd", "en-US") & "'"
+            else if value is datetime then "'" & DateTime.ToText(value, "yyyy-MM-dd HH:mm:ss.fffffff", "en-US") & "'"
+            else if value is datetimezone then "'" & DateTimeZone.ToText(value, "yyyy-MM-dd HH:mm:ss.fffffffzzz", "en-US") & "'"
+            else if value is time then "'" & Time.ToText(value, "HH:mm:ss.fffffff", "en-US") & "'"
+            else FormatSqlValue(value),
+        // Only a plain type name is used as a cast target (never arbitrary metadata text)
+        isSafeType = dataType <> null and Text.Length(Text.Select(Text.Upper(dataType), {"A".."Z", "0".."9", "_", "(", ")", ",", " "})) = Text.Length(dataType)
+    in
+        if value = null or not isSafeType then literal else literal & "::" & dataType;
+
+// Variable definitions for a view: from DESCRIBE when available, else from the
+// navigation's SHOW SEMANTIC VARIABLES list. Returns {[Name, DataType, Default, Required, Comment]}
+ViewVariableDefinitions = (state as record) as list =>
+    let
+        fromDescribe = (state[ViewMeta]? ?? DescribeParser[EmptyViewMeta])[Variables],
+        fromNavigation = state[VariableDefinitions]? ?? {}
+    in
+        if not List.IsEmpty(fromDescribe) then fromDescribe else fromNavigation;
+
+// Error for required variables with no value; null when all are set
+CheckRequiredVariables = (definitions as list, values as record) as nullable record =>
+    let
+        missing = List.Select(definitions, each [Required] and Record.FieldOrDefault(values, [Name], null) = null)
+    in
+        if List.IsEmpty(missing) then null
+        else Error.Record(ERROR_DATA_SOURCE,
+            "Set a value for the required semantic view variable" & (if List.Count(missing) > 1 then "s " else " ")
+                & Text.Combine(List.Transform(missing, each [Name]), ", ") & ".",
+            [Variables = List.Transform(missing, each [Name])]);
+
+GenerateSemanticViewClauseQuery = (
+    qualifiedName as text,
+    selectedColumns as list,
+    metadata as list,
+    variableDefinitions as list,
+    variableValues as record,
+    optional limit as number,
+    optional offset as number,
+    optional orderBy as list,
+    optional aliasMap as record,
+    optional filterConditions as list,
+    optional distinct as logical,
+    optional distinctCountMap as record,
+    optional statisticalFuncMap as record,
+    optional rowCountMap as record,
+    optional computedColumns as list
+) as text =>
+    let
+        metadataByName = Record.FromList(metadata, List.Transform(metadata, each [ColumnName])),
+        // With no projection (preview), use every dimension and metric: SEMANTIC_VIEW()
+        // can't combine FACTS with DIMENSIONS
+        effectiveColumns = if List.IsEmpty(selectedColumns) then
+            List.Transform(List.Select(metadata, each [ColumnKind] = KIND_DIMENSION or [ColumnKind] = KIND_METRIC), each [ColumnName])
+        else selectedColumns,
+        resolved = List.Transform(effectiveColumns, (c) =>
+            ResolveColumnAliases(c, metadataByName, aliasMap, distinctCountMap, statisticalFuncMap, rowCountMap)),
+
+        unsupported = List.Select(resolved, each [IsRowCount] or [IsDistinctCount] or [IsStatistical]),
+        _unsupported = if not List.IsEmpty(unsupported) or not List.IsEmpty(computedColumns ?? {}) then
+            error Error.Record(ERROR_EXPRESSION,
+                "Row counts, distinct counts, other aggregates of dimensions, and computed columns aren't supported on a semantic view with variable values set. Use the view's metrics.",
+                [Columns = List.Transform(unsupported, each [OutputAlias]? ?? [ColumnName])])
+            else null,
+
+        dimensions = List.Select(resolved, each [ColumnKind] = KIND_DIMENSION),
+        metrics = List.Select(resolved, each [ColumnKind] = KIND_METRIC),
+        facts = List.Select(resolved, each [ColumnKind] = KIND_FACT),
+        _factsWithDimensions = if not List.IsEmpty(facts) and not (List.IsEmpty(dimensions) and List.IsEmpty(metrics)) then
+            error Error.Record(ERROR_EXPRESSION,
+                "Facts can't be combined with dimensions or metrics on a semantic view with variable values set: "
+                    & Text.Combine(List.Transform(facts, each [ColumnName]), ", ") & ".")
+            else null,
+
+        sourceName = (col) => Record.FieldOrDefault(col, "SourceColumn", col[ColumnName]),
+        // SEMANTIC_VIEW() names its output columns by bare member name, so two members with
+        // the same name in different logical tables can't be told apart in the result
+        sourceNames = List.Transform(List.Select(metadata, each List.Contains(
+            List.Transform(resolved, (r) => r[ColumnName]), [ColumnName])), sourceName),
+        _duplicates = if List.Count(List.Distinct(sourceNames)) < List.Count(sourceNames) then
+            error Error.Record(ERROR_EXPRESSION,
+                "Two selected columns share a name in different logical tables, which isn't supported with variable values set. Select one of them.")
+            else null,
+        memberRef = (col) =>
+            let logicalTable = col[LogicalTable]? ?? ""
+            in (if logicalTable = "" then "" else EscapeIdentifier(logicalTable) & ".") & EscapeIdentifier(sourceName(col)),
+        memberList = (cols) => Text.Combine(List.Distinct(List.Transform(cols, memberRef)), ", "),
+
+        // Column filters go inside SEMANTIC_VIEW(... WHERE ...); metric filters apply to its result
+        partitioned = if filterConditions <> null and not List.IsEmpty(filterConditions) then
+            PartitionFilterConditions(filterConditions, metadataByName, aliasMap)
+        else [WhereConditions = {}, MetricConditions = {}],
+
+        // The outer WHERE reads SEMANTIC_VIEW()'s output, which uses member names, not aliases
+        outerConditions = List.Transform(partitioned[MetricConditions], (c) =>
+            if aliasMap <> null and Record.HasFields(aliasMap, c[Column]) and not Record.HasFields(metadataByName, c[Column])
+            then c & [Column = Record.Field(aliasMap, c[Column])] else c),
+
+        typeByName = Record.FromList(List.Transform(variableDefinitions, each [DataType]), List.Transform(variableDefinitions, each [Name])),
+        setNames = List.Select(Record.FieldNames(variableValues), each Record.Field(variableValues, _) <> null),
+        variablesClause = if List.IsEmpty(setNames) then ""
+            else " VARIABLES " & Text.Combine(List.Transform(setNames, (n) =>
+                EscapeIdentifier(n) & " => " & FormatVariableLiteral(Record.Field(variableValues, n), Record.FieldOrDefault(typeByName, n, null))), ", "),
+
+        clause = "SEMANTIC_VIEW(" & qualifiedName
+            & (if List.IsEmpty(dimensions) then "" else " DIMENSIONS " & memberList(dimensions))
+            & (if List.IsEmpty(metrics) then "" else " METRICS " & memberList(metrics))
+            & (if List.IsEmpty(facts) then "" else " FACTS " & memberList(facts))
+            & (if List.IsEmpty(partitioned[WhereConditions]) then "" else BuildWhereClause(partitioned[WhereConditions]))
+            & variablesClause & ")",
+
+        outputNames = List.Transform(resolved, each [OutputAlias]? ?? [ColumnName]),
+        selectList = Text.Combine(List.Transform(resolved, (col) =>
+            EscapeIdentifier(sourceName(col)) & " AS " & EscapeIdentifier(col[OutputAlias]? ?? col[ColumnName])), ", "),
+
+        sql = "SELECT " & (if distinct = true then "DISTINCT " else "") & selectList
+            & " FROM " & clause & " AS " & EscapeIdentifier("_sv")
+            & (if List.IsEmpty(outerConditions) then "" else BuildWhereClause(outerConditions))
+            & BuildOrderByClause(orderBy, outputNames, aliasMap)
+            & BuildLimitOffsetClause(limit, offset)
+    in
+        if _unsupported = null and _factsWithDimensions = null and _duplicates = null then sql else sql;
+
 //
 // Filter Expression Helpers for SQL WHERE clauses
 //
@@ -2890,7 +3210,7 @@ GenerateSemanticViewQuery = (qualifiedName as text, selectedColumns as list, met
 // METRIC filters cannot be in WHERE clause for Snowflake Semantic Views
 // They must be applied after aggregation via subquery wrapper
 // Returns record with [WhereConditions, MetricConditions]
-PartitionFilterConditions = (conditions as list, metadataByName as record) as record =>
+PartitionFilterConditions = (conditions as list, metadataByName as record, optional aliasMap as nullable record) as record =>
     let
         // Filter out malformed conditions (missing or empty Column field)
         validConditions = List.Select(conditions, each
@@ -2901,20 +3221,26 @@ PartitionFilterConditions = (conditions as list, metadataByName as record) as re
             let
                 colName = cond[Column],
                 colMeta = Record.FieldOrDefault(metadataByName, colName, null),
-                kind = if colMeta <> null then colMeta[ColumnKind]? else null
+                kind = if colMeta <> null then colMeta[ColumnKind]? else null,
+                // A filter on a Table.Group output (e.g. [Revenue] > 0 after grouping) is a
+                // filter on an aggregate: it belongs after aggregation, never in the inner WHERE
+                isAggregateAlias = colMeta = null and aliasMap <> null and Record.HasFields(aliasMap, colName)
             in
-                if kind = KIND_METRIC then "metric" else "where",
+                if kind = KIND_METRIC or isAggregateAlias then "metric" else "where",
 
         whereConditions = List.Select(validConditions, each classifyCondition(_) = "where"),
         metricConditions = List.Select(validConditions, each classifyCondition(_) = "metric")
     in
         [WhereConditions = whereConditions, MetricConditions = metricConditions];
 
-// Format a value for SQL based on its type
+// Format a value for SQL based on its type.
+// Snowflake string literals treat backslash as an escape character, so it is doubled
+// (otherwise 'C:\temp' contains a tab, and the LIKE pattern 'a\%b' loses its escape).
+// Numbers use the invariant culture so a comma-decimal locale can't break the SQL.
 FormatSqlValue = (value as any) as text =>
     if value = null then "NULL"
-    else if value is text then "'" & Text.Replace(value, "'", "''") & "'"
-    else if value is number then Number.ToText(value)
+    else if value is text then "'" & Text.Replace(Text.Replace(value, "\", "\\"), "'", "''") & "'"
+    else if value is number then Number.ToText(value, null, "en-US")
     else if value is logical then (if value then "TRUE" else "FALSE")
     else if value is date then "'" & Date.ToText(value, "yyyy-MM-dd") & "'"
     else if value is datetime then "'" & DateTime.ToText(value, "yyyy-MM-dd HH:mm:ss") & "'"
@@ -3293,6 +3619,65 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
         csBlankRole = BuildAdbcConnectionString(csBase & [Role = ""]),
         qtVersion = Json.Document(BuildQueryTag("SELECT 1"))[Version],
 
+        // --- FormatSqlValue: Snowflake treats backslash as an escape in string literals ---
+        fsBackslash = FormatSqlValue("C:\temp"),
+        fsLikeEscape = FormatSqlValue("a\%b"),
+        fsQuote = FormatSqlValue("O'Brien"),
+        fsDecimal = FormatSqlValue(1234.5),
+
+        // --- Variables: SEMANTIC_VIEW() clause queries ---
+        varView = "DB.S.SV_V2_VARIABLES",
+        varMetadata = {
+            [ColumnName = "PRICE_TIER", ColumnType = "TEXT", ColumnKind = KIND_DIMENSION, LogicalTable = "ORDERS"],
+            [ColumnName = "MARKET_SEGMENT", ColumnType = "TEXT", ColumnKind = KIND_DIMENSION, LogicalTable = "CUSTOMER"],
+            [ColumnName = "TOTAL_REVENUE", ColumnType = "FLOAT", ColumnKind = KIND_METRIC, LogicalTable = "ORDERS"],
+            [ColumnName = "RATIO", ColumnType = "FLOAT", ColumnKind = KIND_METRIC, LogicalTable = ""],
+            [ColumnName = "ORDER_PRICE", ColumnType = "FLOAT", ColumnKind = KIND_FACT, LogicalTable = "ORDERS"]
+        },
+        varDefinitions = {
+            [Name = "MIN_PRICE", DataType = "NUMBER(38,0)", Default = "0", Required = false, Comment = null],
+            [Name = "FOCUS_SEGMENT", DataType = "VARCHAR(16777216)", Default = "'BUILDING'", Required = false, Comment = null],
+            [Name = "CUTOFF_DATE", DataType = "DATE", Default = null, Required = true, Comment = null],
+            [Name = "INCLUDE_OPEN", DataType = "BOOLEAN", Default = "TRUE", Required = false, Comment = null]
+        },
+        varSql = GenerateSemanticViewClauseQuery(varView, {"PRICE_TIER", "TOTAL_REVENUE"}, varMetadata, varDefinitions,
+            [MIN_PRICE = 300000, FOCUS_SEGMENT = null, CUTOFF_DATE = #date(1996, 6, 30), INCLUDE_OPEN = false]),
+        varSqlNoValues = GenerateSemanticViewClauseQuery(varView, {"MARKET_SEGMENT"}, varMetadata, varDefinitions, []),
+        varSqlAll = GenerateSemanticViewClauseQuery(varView, {}, varMetadata, varDefinitions, []),
+        varSqlFiltered = GenerateSemanticViewClauseQuery(varView, {"PRICE_TIER", "TOTAL_REVENUE"}, varMetadata, varDefinitions,
+            [FOCUS_SEGMENT = "O'Brien\x"], 5, null, {[Name = "TOTAL_REVENUE", Order = Order.Descending]}, null,
+            {[Column = "MARKET_SEGMENT", Operator = "=", Value = "BUILDING"], [Column = "TOTAL_REVENUE", Operator = ">", Value = 100]}),
+        varSqlAlias = GenerateSemanticViewClauseQuery(varView, {"PRICE_TIER", "a0"}, varMetadata, varDefinitions, [],
+            null, null, null, [a0 = "TOTAL_REVENUE"]),
+        varFactsWithDims = try GenerateSemanticViewClauseQuery(varView, {"PRICE_TIER", "ORDER_PRICE"}, varMetadata, varDefinitions, []),
+        varDistinctCount = try GenerateSemanticViewClauseQuery(varView, {"PRICE_TIER", "a0"}, varMetadata, varDefinitions, [],
+            null, null, null, [a0 = "MARKET_SEGMENT"], null, null, [a0 = true]),
+        varMissing = CheckRequiredVariables(varDefinitions, [MIN_PRICE = 1]),
+        varNotMissing = CheckRequiredVariables(varDefinitions, [CUTOFF_DATE = #date(1995, 1, 1)]),
+        varUnsafeType = FormatVariableLiteral(1, "NUMBER; DROP TABLE X"),
+
+        varFunction = BuildVariablesFunction("SV_V2_VARIABLES", varDefinitions, (values) => #table({"V"}, {{values}})),
+        varFunctionType = Value.Type(varFunction),
+        varFunctionParams = Type.FunctionParameters(varFunctionType),
+        varFunctionResult = varFunction(1, "X"){0}[V],
+
+        aggFilterSql = GenerateSemanticViewQuery(obView, {"REGION_NAME", "Revenue"}, obMetadata, null, null, null,
+            [Revenue = "NET_REVENUE"], null, {[Column = "Revenue", Operator = ">", Value = 0]}),
+        aggFilterClauseSql = GenerateSemanticViewClauseQuery(varView, {"MARKET_SEGMENT", "Revenue"}, varMetadata, varDefinitions, [],
+            null, null, null, [Revenue = "TOTAL_REVENUE"], {[Column = "Revenue", Operator = ">", Value = 0]}),
+
+        // --- Icons: all seven sizes are packaged and are PNG files ---
+        iconSizes = {16, 20, 24, 32, 40, 48, 64},
+        iconsPackaged = List.Transform(iconSizes, (size) =>
+            let bytes = try Extension.Contents("SemanticView" & Text.From(size) & ".png") otherwise null
+            in bytes <> null and Binary.ToText(Binary.Range(bytes, 1, 3), BinaryEncoding.Base64) = Binary.ToText(Text.ToBinary("PNG"), BinaryEncoding.Base64)),
+
+        nqSelect = try ValidateNativeQuery("-- revenue by segment#(lf)SELECT * FROM SEMANTIC_VIEW(db.s.sv#(lf)  DIMENSIONS c.segment METRICS o.revenue);  "),
+        nqWith = try ValidateNativeQuery("with x as semantic view tables (o as db.s.orders) metrics (o.n as count(*)) select * from semantic_view(x metrics o.n)"),
+        nqSpaced = try ValidateNativeQuery("SELECT * FROM SEMANTIC_VIEW (db.s.sv METRICS m)"),
+        nqPlain = try ValidateNativeQuery("SELECT * FROM db.s.orders"),
+        nqDrop = try ValidateNativeQuery("DROP TABLE x"),
+
         tests = {
             makeCase("ParseServer_AccountName_Account", "myaccount", pAccount[Account]),
             makeCase("ParseServer_AccountName_UrlFormat", "AccountName", pAccount[UrlFormat]),
@@ -3427,7 +3812,63 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
                 Record.Field(csWithOptions, "adbc.snowflake.sql.client_option.max_timestamp_precision")),
             makeCase("Adbc_AppName_UsesVersionConstant", "[ADBC] SnowflakeSemanticViews v" & CONNECTOR_VERSION,
                 Record.Field(csDefault, "adbc.snowflake.sql.client_option.app_name")),
-            makeCase("QueryTag_UsesVersionConstant", CONNECTOR_VERSION, qtVersion)
+            makeCase("QueryTag_UsesVersionConstant", CONNECTOR_VERSION, qtVersion),
+
+            makeCase("SqlValue_BackslashDoubled", "'C:\\temp'", fsBackslash),
+            makeCase("SqlValue_LikeEscapeKept", "'a\\%b'", fsLikeEscape),
+            makeCase("SqlValue_QuoteDoubled", "'O''Brien'", fsQuote),
+            makeCase("SqlValue_InvariantDecimal", "1234.5", fsDecimal),
+
+            makeCase("Variables_ClauseQuery",
+                "SELECT ""PRICE_TIER"" AS ""PRICE_TIER"", ""TOTAL_REVENUE"" AS ""TOTAL_REVENUE"" FROM SEMANTIC_VIEW(DB.S.SV_V2_VARIABLES"
+                    & " DIMENSIONS ""ORDERS"".""PRICE_TIER"" METRICS ""ORDERS"".""TOTAL_REVENUE"""
+                    & " VARIABLES ""MIN_PRICE"" => 300000::NUMBER(38,0), ""CUTOFF_DATE"" => '1996-06-30'::DATE, ""INCLUDE_OPEN"" => FALSE::BOOLEAN) AS ""_sv""",
+                varSql),
+            makeCase("Variables_NoValues_NoClause",
+                "SELECT ""MARKET_SEGMENT"" AS ""MARKET_SEGMENT"" FROM SEMANTIC_VIEW(DB.S.SV_V2_VARIABLES DIMENSIONS ""CUSTOMER"".""MARKET_SEGMENT"") AS ""_sv""",
+                varSqlNoValues),
+            makeCase("Variables_AllColumns_DimensionsAndMetricsOnly",
+                "SELECT ""PRICE_TIER"" AS ""PRICE_TIER"", ""MARKET_SEGMENT"" AS ""MARKET_SEGMENT"", ""TOTAL_REVENUE"" AS ""TOTAL_REVENUE"", ""RATIO"" AS ""RATIO"""
+                    & " FROM SEMANTIC_VIEW(DB.S.SV_V2_VARIABLES DIMENSIONS ""ORDERS"".""PRICE_TIER"", ""CUSTOMER"".""MARKET_SEGMENT"""
+                    & " METRICS ""ORDERS"".""TOTAL_REVENUE"", ""RATIO"") AS ""_sv""",
+                varSqlAll),
+            makeCase("Variables_FiltersOrderLimitEscaping",
+                "SELECT ""PRICE_TIER"" AS ""PRICE_TIER"", ""TOTAL_REVENUE"" AS ""TOTAL_REVENUE"" FROM SEMANTIC_VIEW(DB.S.SV_V2_VARIABLES"
+                    & " DIMENSIONS ""ORDERS"".""PRICE_TIER"" METRICS ""ORDERS"".""TOTAL_REVENUE"" WHERE ""MARKET_SEGMENT"" = 'BUILDING'"
+                    & " VARIABLES ""FOCUS_SEGMENT"" => 'O''Brien\\x'::VARCHAR(16777216)) AS ""_sv"" WHERE ""TOTAL_REVENUE"" > 100 ORDER BY 2 DESC LIMIT 5",
+                varSqlFiltered),
+            makeCase("Variables_AliasedMetric",
+                "SELECT ""PRICE_TIER"" AS ""PRICE_TIER"", ""TOTAL_REVENUE"" AS ""a0"" FROM SEMANTIC_VIEW(DB.S.SV_V2_VARIABLES"
+                    & " DIMENSIONS ""ORDERS"".""PRICE_TIER"" METRICS ""ORDERS"".""TOTAL_REVENUE"") AS ""_sv""",
+                varSqlAlias),
+            makeCase("Variables_FactsWithDimensions_Error", true, varFactsWithDims[HasError]),
+            makeCase("Variables_DistinctCount_Error", true, varDistinctCount[HasError]),
+            makeCase("Variables_MissingRequired_Error", "Set a value for the required semantic view variable CUTOFF_DATE.",
+                varMissing[Message]),
+            makeCase("Variables_RequiredSet_NoError", true, varNotMissing = null),
+            makeCase("Variables_UnsafeType_NoCast", "1", varUnsafeType),
+            makeCase("Variables_TimestampLiteral", "'1996-06-30 13:45:00.0000000'::TIMESTAMP_NTZ(9)",
+                FormatVariableLiteral(#datetime(1996, 6, 30, 13, 45, 0), "TIMESTAMP_NTZ(9)")),
+            makeCase("Variables_NullLiteral_NoCast", "NULL", FormatVariableLiteral(null, "DATE")),
+            makeCase("Variables_Function_ParameterNames", "MIN_PRICE,FOCUS_SEGMENT,CUTOFF_DATE,INCLUDE_OPEN",
+                Text.Combine(Record.FieldNames(varFunctionParams), ",")),
+            makeCase("Variables_Function_AllOptional", 0, Type.FunctionRequiredParameters(varFunctionType)),
+            makeCase("Variables_Function_DateParameterType", true,
+                Type.Is(Record.Field(varFunctionParams, "CUTOFF_DATE"), type nullable date)),
+            makeCase("AggregateAliasFilter_GoesToOuterQuery",
+                "SELECT * FROM (SELECT ""REGION_NAME"" AS ""REGION_NAME"", AGG(""NET_REVENUE"") AS ""Revenue"" FROM TPCH_RICH_DB.TPCH_RICH_SVS.SV_SALES_ANALYSIS GROUP BY 1) AS ""_"" WHERE ""Revenue"" > 0",
+                aggFilterSql),
+            makeCase("AggregateAliasFilter_ClauseUsesMemberName", true,
+                Text.EndsWith(aggFilterClauseSql, "AS ""_sv"" WHERE ""TOTAL_REVENUE"" > 0")),
+            makeCase("Icons_AllSevenSizesPackaged", 7, List.Count(List.Select(iconsPackaged, each _))),
+            makeCase("NativeQuery_SemanticViewSelect_Allowed",
+                "SELECT * FROM SEMANTIC_VIEW(db.s.sv#(lf)  DIMENSIONS c.segment METRICS o.revenue)", nqSelect[Value]?),
+            makeCase("NativeQuery_AdHocWith_Allowed", false, nqWith[HasError]),
+            makeCase("NativeQuery_SpaceBeforeParen_Allowed", false, nqSpaced[HasError]),
+            makeCase("NativeQuery_PlainTable_Rejected", true, nqPlain[HasError]),
+            makeCase("NativeQuery_Ddl_Rejected", true, nqDrop[HasError]),
+            makeCase("Variables_Function_PadsWithNulls", "1|X||",
+                Text.Combine(List.Transform(Record.FieldValues(varFunctionResult), each if _ = null then "" else Text.From(_)), "|"))
         }
     in
         Table.FromRecords(tests, {"TestName", "Expected", "Actual", "Pass"});
@@ -3447,16 +3888,16 @@ SnowflakeSemanticViews.Publish = [
 
 SnowflakeSemanticViews.Icons = [
     Icon16 = {
-        Extension.Contents("Snowflake16.png"),
-        Extension.Contents("Snowflake20.png"),
-        Extension.Contents("Snowflake24.png"),
-        Extension.Contents("Snowflake32.png")
+        Extension.Contents("SemanticView16.png"),
+        Extension.Contents("SemanticView20.png"),
+        Extension.Contents("SemanticView24.png"),
+        Extension.Contents("SemanticView32.png")
     },
     Icon32 = {
-        Extension.Contents("Snowflake32.png"),
-        Extension.Contents("Snowflake40.png"),
-        Extension.Contents("Snowflake48.png"),
-        Extension.Contents("Snowflake64.png")
+        Extension.Contents("SemanticView32.png"),
+        Extension.Contents("SemanticView40.png"),
+        Extension.Contents("SemanticView48.png"),
+        Extension.Contents("SemanticView64.png")
     }
 ];
 
