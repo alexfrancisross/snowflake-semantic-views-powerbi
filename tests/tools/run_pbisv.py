@@ -58,7 +58,8 @@ def exact_mapping(path: Path, view: str, view_members: dict) -> None:
             if TABLES.get(e["pbi"]["table"]) != view:
                 continue
             name = e["pbi"]["name"]
-            name = name[4:] if name.startswith("Sum ") and name[4:] in view_members else name
+            measure = re.fullmatch(r"Sum (\w+) \(\w+\)", name)  # 'Sum TOTAL_REVENUE (ORDERS)'
+            name = measure.group(1) if measure and measure.group(1) in view_members else name
             if name in view_members:
                 table, kind = view_members[name]
                 e["sv"] = {"table": table or None, "name": name, "kind": kind}

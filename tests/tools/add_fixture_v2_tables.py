@@ -41,7 +41,7 @@ def param_table_tmdl(variables_tmdl: str) -> str:
     FOCUS_SEGMENT and INCLUDE_OPEN keep their defaults). Same columns and measures as
     SV_V2_VARIABLES, with the function call as its partition."""
     body = re.sub(r"(?m)^table SV_V2_VARIABLES$", f"table {PARAM_TABLE}", variables_tmdl)
-    body = body.replace("'SV_V2_VARIABLES'[", f"'{PARAM_TABLE}'[")
+    body = body.replace("'SV_V2_VARIABLES'[", f"'{PARAM_TABLE}'[").replace(" (VARIABLES)'", " (VARIABLES_PARAM)'")
     body = re.sub(r"(?m)^(\t+)lineageTag: .*$", lambda m: f"{m.group(1)}lineageTag: {generate_lineage_tag()}", body)
     head = body.split("\tpartition ", 1)[0]
     return head + f"""\tpartition {PARAM_TABLE} = m
@@ -68,15 +68,16 @@ EXPRESSIONS = f"""expression MinPrice = 300000 meta [IsParameterQuery=true, Type
 """
 
 
-def measure_name(metric: str) -> str:
-    return f"Sum {metric}"
+def measure_name(metric: str, table: str) -> str:
+    """Measure names are model-wide in Power BI, so the table is part of the name."""
+    return f"Sum {metric} ({table.removeprefix('SV_V2_')})"
 
 
 def with_metric_measures(table_tmdl: str, table: str, columns) -> str:
-    """One explicit measure per metric column, so DAX can say [Sum TOTAL_REVENUE] and pbisv
+    """One explicit measure per metric column, so DAX can say [Sum TOTAL_REVENUE (ORDERS)] and pbisv
     maps it to the metric (it doesn't translate implicit SUM over a metric column)."""
     measures = "".join(
-        f"\tmeasure '{measure_name(c.name)}' = SUM('{table}'[{c.name}])\n"
+        f"\tmeasure '{measure_name(c.name, table)}' = SUM('{table}'[{c.name}])\n"
         f"\t\tlineageTag: {generate_lineage_tag()}\n\n"
         for c in columns if getattr(c, "kind", None) == "METRIC")
     return table_tmdl.replace("\tpartition ", measures + "\tpartition ", 1) if measures else table_tmdl

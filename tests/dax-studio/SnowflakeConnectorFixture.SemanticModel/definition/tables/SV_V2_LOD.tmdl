@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: LOD metric (preview). Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER
 table SV_V2_LOD
-	lineageTag: a49365d3-5dc0-4123-8ba6-963829635f5e
+	lineageTag: e4d1966e-70b7-4834-8302-9d340b53ee64
 
 	/// [Dimension · CUSTOMER] Customer key
 	column CUSTOMER_KEY
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 6a1f1a50-ec5d-43cf-a54a-cc2a6fc6149f
+		lineageTag: 190e89a9-840d-4f99-ba29-358f4946a27f
 		summarizeBy: none
 		sourceColumn: CUSTOMER_KEY
 		displayFolder: CUSTOMER
@@ -17,7 +17,7 @@ table SV_V2_LOD
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 26f76c43-4b67-412f-8c6c-48fa68106934
+		lineageTag: a455409d-e099-4ebc-9442-8cd1bf2f5ab4
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -28,7 +28,7 @@ table SV_V2_LOD
 	column AVG_ORDERS_PER_CUSTOMER
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 6c233961-d101-49ad-84cf-63a3c023f431
+		lineageTag: 9701f30a-ac80-4d5e-81b0-a231efcc6a0c
 		summarizeBy: none
 		sourceColumn: AVG_ORDERS_PER_CUSTOMER
 		displayFolder: Derived metrics
@@ -39,7 +39,7 @@ table SV_V2_LOD
 	column ORDER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 8464a047-9cff-4b19-a346-746d963d56a7
+		lineageTag: 61e89a20-4872-4afc-b45f-1cdd48c393a0
 		summarizeBy: none
 		sourceColumn: ORDER_COUNT
 		displayFolder: ORDERS
@@ -50,18 +50,18 @@ table SV_V2_LOD
 	column ORDER_KEY
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: a75e5a72-11c4-47b2-a7cf-b1acc35dfb4f
+		lineageTag: 4671360c-b594-467c-b6e0-122156243403
 		summarizeBy: none
 		sourceColumn: ORDER_KEY
 		displayFolder: ORDERS
 
 		annotation SummarizationSetBy = Automatic
 
-	measure 'Sum AVG_ORDERS_PER_CUSTOMER' = SUM('SV_V2_LOD'[AVG_ORDERS_PER_CUSTOMER])
-		lineageTag: 2aa78d63-2b46-42ff-8e06-a4385db87774
+	measure 'Sum AVG_ORDERS_PER_CUSTOMER (LOD)' = SUM('SV_V2_LOD'[AVG_ORDERS_PER_CUSTOMER])
+		lineageTag: 8ef20c7c-4d17-4268-b375-25c166ccd5ee
 
-	measure 'Sum ORDER_COUNT' = SUM('SV_V2_LOD'[ORDER_COUNT])
-		lineageTag: f765e76e-8fbb-41c1-947f-96008bbc4c0c
+	measure 'Sum ORDER_COUNT (LOD)' = SUM('SV_V2_LOD'[ORDER_COUNT])
+		lineageTag: 77ad9b52-3f74-4106-9e61-da9a0ac5d2c6
 
 	partition SV_V2_LOD = m
 		mode: directQuery

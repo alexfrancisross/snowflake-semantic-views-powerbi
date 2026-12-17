@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: many-to-many relationship. Tables: CUSTOMER (PK C_CUSTKEY), TARGETS. Relationships: CUSTOMER → TARGETS
 table SV_V2_MANY_TO_MANY
-	lineageTag: 8e866c15-f962-49d4-9976-da384060b368
+	lineageTag: 7eb687ca-e39a-47b9-b5d1-745f35e9b71c
 
 	/// [Dimension · CUSTOMER] Market segment
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: adc8d715-875e-41b7-8d58-48c7aa61fe99
+		lineageTag: 5d6fd8d2-47e1-4014-846d-06bb93475058
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -17,7 +17,7 @@ table SV_V2_MANY_TO_MANY
 	column TARGET_NAME
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: a5179dd8-d31e-4362-a7a5-f8c10a8e011f
+		lineageTag: 91def7c0-17d7-45d8-98a0-b5656a00af30
 		summarizeBy: none
 		sourceColumn: TARGET_NAME
 		displayFolder: TARGETS
@@ -28,7 +28,7 @@ table SV_V2_MANY_TO_MANY
 	column CUSTOMER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 804102fb-ea85-4028-943a-c78e15a31181
+		lineageTag: 6c16ad80-46de-4524-9fca-41cb95a9e9c3
 		summarizeBy: none
 		sourceColumn: CUSTOMER_COUNT
 		displayFolder: CUSTOMER
@@ -39,18 +39,18 @@ table SV_V2_MANY_TO_MANY
 	column TARGET_TOTAL
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 1149c404-3c90-4265-89b8-101b98d57cfd
+		lineageTag: 91bf87b2-bdc2-4067-8d4e-99842e2f52d9
 		summarizeBy: none
 		sourceColumn: TARGET_TOTAL
 		displayFolder: TARGETS
 
 		annotation SummarizationSetBy = Automatic
 
-	measure 'Sum CUSTOMER_COUNT' = SUM('SV_V2_MANY_TO_MANY'[CUSTOMER_COUNT])
-		lineageTag: 3fde7681-e32b-4d17-9ff9-8049de6bdb3e
+	measure 'Sum CUSTOMER_COUNT (MANY_TO_MANY)' = SUM('SV_V2_MANY_TO_MANY'[CUSTOMER_COUNT])
+		lineageTag: 4090d89c-56c4-4757-b543-11afeced1e3c
 
-	measure 'Sum TARGET_TOTAL' = SUM('SV_V2_MANY_TO_MANY'[TARGET_TOTAL])
-		lineageTag: 54d0c21c-f8cd-45c1-a85c-da67289e06d0
+	measure 'Sum TARGET_TOTAL (MANY_TO_MANY)' = SUM('SV_V2_MANY_TO_MANY'[TARGET_TOTAL])
+		lineageTag: 3de19847-bca9-4c3e-b57a-e4ff0318e0f5
 
 	partition SV_V2_MANY_TO_MANY = m
 		mode: directQuery
