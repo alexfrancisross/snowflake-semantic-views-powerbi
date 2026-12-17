@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: semi-additive metric. Tables: BALANCES
 table SV_V2_SEMI_ADDITIVE
-	lineageTag: cd052af3-b455-492e-acfd-b1fbc4525ecf
+	lineageTag: a1bef364-2d32-4ef7-a216-d0c3d6bb2c48
 
 	/// [Dimension · BALANCES] Account
 	column ACCOUNT_ID_DIM
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 85014425-1f2a-4442-b398-1d18413cb43f
+		lineageTag: 5b540839-8a82-4572-99f3-1392df4618cd
 		summarizeBy: none
 		sourceColumn: ACCOUNT_ID_DIM
 		displayFolder: BALANCES
@@ -17,7 +17,7 @@ table SV_V2_SEMI_ADDITIVE
 	column REGION_NAME
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 80a2d58c-b6ca-4fed-8111-5f8249b264b8
+		lineageTag: f38acfe5-5324-4189-955a-0add67144ed1
 		summarizeBy: none
 		sourceColumn: REGION_NAME
 		displayFolder: BALANCES
@@ -29,7 +29,7 @@ table SV_V2_SEMI_ADDITIVE
 		dataType: dateTime
 		formatString: Long Date
 		sourceProviderType: date
-		lineageTag: 688d0d19-f512-403f-8390-8e17eb8d89cf
+		lineageTag: 28645f53-316b-4799-9e89-79099930617a
 		summarizeBy: none
 		sourceColumn: SNAPSHOT_MONTH
 		displayFolder: BALANCES
@@ -42,7 +42,7 @@ table SV_V2_SEMI_ADDITIVE
 	column CLOSING_BALANCE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 58101b01-29bc-4267-932f-6dffb180e5f9
+		lineageTag: 9d6302be-3e60-4c38-aa03-0e5e06deb9b8
 		summarizeBy: none
 		sourceColumn: CLOSING_BALANCE
 		displayFolder: BALANCES
@@ -53,12 +53,18 @@ table SV_V2_SEMI_ADDITIVE
 	column SUMMED_BALANCE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 058832a7-1647-4723-99f2-cddbaf7a4ea3
+		lineageTag: c72bd117-b5ee-40f0-b2ed-be1871b4d5e0
 		summarizeBy: none
 		sourceColumn: SUMMED_BALANCE
 		displayFolder: BALANCES
 
 		annotation SummarizationSetBy = Automatic
+
+	measure 'Sum CLOSING_BALANCE' = SUM('SV_V2_SEMI_ADDITIVE'[CLOSING_BALANCE])
+		lineageTag: a0f55c76-91e1-4d4a-b75a-286f9d9ce739
+
+	measure 'Sum SUMMED_BALANCE' = SUM('SV_V2_SEMI_ADDITIVE'[SUMMED_BALANCE])
+		lineageTag: 9c3a7132-1cb7-4937-8c4e-1e22ea13ccc5
 
 	partition SV_V2_SEMI_ADDITIVE = m
 		mode: directQuery

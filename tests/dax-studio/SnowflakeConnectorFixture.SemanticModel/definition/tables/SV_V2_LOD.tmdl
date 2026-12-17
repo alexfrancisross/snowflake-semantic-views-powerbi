@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: LOD metric (preview). Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER
 table SV_V2_LOD
-	lineageTag: da7451ab-2369-4729-9e70-c96e2564b2f2
+	lineageTag: a49365d3-5dc0-4123-8ba6-963829635f5e
 
 	/// [Dimension · CUSTOMER] Customer key
 	column CUSTOMER_KEY
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: e350209f-da79-434a-a0fe-789d36a23f77
+		lineageTag: 6a1f1a50-ec5d-43cf-a54a-cc2a6fc6149f
 		summarizeBy: none
 		sourceColumn: CUSTOMER_KEY
 		displayFolder: CUSTOMER
@@ -17,7 +17,7 @@ table SV_V2_LOD
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 6677359e-04eb-4aae-9542-a66a89494956
+		lineageTag: 26f76c43-4b67-412f-8c6c-48fa68106934
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -28,7 +28,7 @@ table SV_V2_LOD
 	column AVG_ORDERS_PER_CUSTOMER
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 938801d2-cb4c-4400-9849-b7a68e0aaad9
+		lineageTag: 6c233961-d101-49ad-84cf-63a3c023f431
 		summarizeBy: none
 		sourceColumn: AVG_ORDERS_PER_CUSTOMER
 		displayFolder: Derived metrics
@@ -39,7 +39,7 @@ table SV_V2_LOD
 	column ORDER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 753ae91c-9692-4aa1-9581-6fe8fa3e6c39
+		lineageTag: 8464a047-9cff-4b19-a346-746d963d56a7
 		summarizeBy: none
 		sourceColumn: ORDER_COUNT
 		displayFolder: ORDERS
@@ -50,12 +50,18 @@ table SV_V2_LOD
 	column ORDER_KEY
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 96095bec-13b9-4ad6-b0a9-e3f5c178d95f
+		lineageTag: a75e5a72-11c4-47b2-a7cf-b1acc35dfb4f
 		summarizeBy: none
 		sourceColumn: ORDER_KEY
 		displayFolder: ORDERS
 
 		annotation SummarizationSetBy = Automatic
+
+	measure 'Sum AVG_ORDERS_PER_CUSTOMER' = SUM('SV_V2_LOD'[AVG_ORDERS_PER_CUSTOMER])
+		lineageTag: 2aa78d63-2b46-42ff-8e06-a4385db87774
+
+	measure 'Sum ORDER_COUNT' = SUM('SV_V2_LOD'[ORDER_COUNT])
+		lineageTag: f765e76e-8fbb-41c1-947f-96008bbc4c0c
 
 	partition SV_V2_LOD = m
 		mode: directQuery

@@ -36,13 +36,15 @@ MODEL = REPO / "tests" / "dax-studio" / "SnowflakeConnectorFixture.SemanticModel
 PARAM_TABLE = "SV_V2_VARIABLES_PARAM"
 
 
-def param_table_tmdl() -> str:
+def param_table_tmdl(variables_tmdl: str) -> str:
     """The (parameters) item with MIN_PRICE from the MinPrice parameter (CUTOFF_DATE,
-    FOCUS_SEGMENT and INCLUDE_OPEN keep their defaults)."""
-    return f"""table {PARAM_TABLE}
-\tlineageTag: {generate_lineage_tag()}
-
-\tpartition {PARAM_TABLE} = m
+    FOCUS_SEGMENT and INCLUDE_OPEN keep their defaults). Same columns and measures as
+    SV_V2_VARIABLES, with the function call as its partition."""
+    body = re.sub(r"(?m)^table SV_V2_VARIABLES$", f"table {PARAM_TABLE}", variables_tmdl)
+    body = body.replace("'SV_V2_VARIABLES'[", f"'{PARAM_TABLE}'[")
+    body = re.sub(r"(?m)^(\t+)lineageTag: .*$", lambda m: f"{m.group(1)}lineageTag: {generate_lineage_tag()}", body)
+    head = body.split("\tpartition ", 1)[0]
+    return head + f"""\tpartition {PARAM_TABLE} = m
 \t\tmode: directQuery
 \t\tsource =
 \t\t\t\tlet
@@ -66,6 +68,20 @@ EXPRESSIONS = f"""expression MinPrice = 300000 meta [IsParameterQuery=true, Type
 """
 
 
+def measure_name(metric: str) -> str:
+    return f"Sum {metric}"
+
+
+def with_metric_measures(table_tmdl: str, table: str, columns) -> str:
+    """One explicit measure per metric column, so DAX can say [Sum TOTAL_REVENUE] and pbisv
+    maps it to the metric (it doesn't translate implicit SUM over a metric column)."""
+    measures = "".join(
+        f"\tmeasure '{measure_name(c.name)}' = SUM('{table}'[{c.name}])\n"
+        f"\t\tlineageTag: {generate_lineage_tag()}\n\n"
+        for c in columns if getattr(c, "kind", None) == "METRIC")
+    return table_tmdl.replace("\tpartition ", measures + "\tpartition ", 1) if measures else table_tmdl
+
+
 def main() -> None:
     session = Session.builder.config("connection_name", "default").create()
     session.sql(f"USE WAREHOUSE {WAREHOUSE}").collect()
@@ -73,9 +89,11 @@ def main() -> None:
     for view in VIEWS:
         meta = get_semantic_view_metadata(session, DATABASE, SCHEMA, view)
         metadata.append(meta)
-        (MODEL / "tables" / f"{view}.tmdl").write_text(generate_table_tmdl(meta, SERVER, WAREHOUSE), encoding="utf-8")
+        table_tmdl = with_metric_measures(generate_table_tmdl(meta, SERVER, WAREHOUSE), view, meta.columns)
+        (MODEL / "tables" / f"{view}.tmdl").write_text(table_tmdl, encoding="utf-8")
         print(f"{view}: {len(meta.columns)} columns")
-    (MODEL / "tables" / f"{PARAM_TABLE}.tmdl").write_text(param_table_tmdl(), encoding="utf-8")
+    variables_tmdl = (MODEL / "tables" / "SV_V2_VARIABLES.tmdl").read_text(encoding="utf-8")
+    (MODEL / "tables" / f"{PARAM_TABLE}.tmdl").write_text(param_table_tmdl(variables_tmdl), encoding="utf-8")
     (MODEL / "expressions.tmdl").write_text(EXPRESSIONS, encoding="utf-8")
     (MODEL / "cultures" / "en-US.tmdl").write_text(generate_culture_tmdl("en-US", metadata), encoding="utf-8")
 

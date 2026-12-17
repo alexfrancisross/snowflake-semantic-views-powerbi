@@ -29,9 +29,9 @@ run without Desktop. These checks need a person at Desktop. Put screenshots in
 With the fixture `.pbip` open (complete the connector's PAT prompt):
 
 ```
-uvx --from "Z:\Snowflake\Repos\pbi-sv-reconcile[windows]" pbisv run --dax-dir tests\dax-studio\queries --pbi-local auto --skip-sql
+uv run --project Z:\Snowflake\Repos\pbi-sv-reconcile python tests\tools\run_pbisv.py
 ```
 
-Queries 18-30 cover the v3.4.0 features. The XMLA leg (B) needs the fixture views attached
+Queries 18-30 cover the v3.4.0 features; known XMLA gaps are in `tests/dax-studio/known-mismatches.md`. The XMLA leg (B) needs the fixture views attached (done 2026-12-17 for `XMLAENDPOINT`)
 to the XMLA endpoint, which changes a shared endpoint: confirm before running
 `ALTER XMLA ENDPOINT ... ADD SEMANTIC VIEW`.

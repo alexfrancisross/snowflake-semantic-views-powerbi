@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: many-to-many relationship. Tables: CUSTOMER (PK C_CUSTKEY), TARGETS. Relationships: CUSTOMER → TARGETS
 table SV_V2_MANY_TO_MANY
-	lineageTag: e81cae81-1bfc-4112-afc7-5cdb7b63cbc9
+	lineageTag: 8e866c15-f962-49d4-9976-da384060b368
 
 	/// [Dimension · CUSTOMER] Market segment
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 13049df1-4f00-4349-8624-2684ed6a52e5
+		lineageTag: adc8d715-875e-41b7-8d58-48c7aa61fe99
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -17,7 +17,7 @@ table SV_V2_MANY_TO_MANY
 	column TARGET_NAME
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: afafdf7c-fd0b-4f8a-97a2-c41b8a4b307b
+		lineageTag: a5179dd8-d31e-4362-a7a5-f8c10a8e011f
 		summarizeBy: none
 		sourceColumn: TARGET_NAME
 		displayFolder: TARGETS
@@ -28,7 +28,7 @@ table SV_V2_MANY_TO_MANY
 	column CUSTOMER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: abdb69bf-dacf-4e10-9c2a-4d961c6bedfe
+		lineageTag: 804102fb-ea85-4028-943a-c78e15a31181
 		summarizeBy: none
 		sourceColumn: CUSTOMER_COUNT
 		displayFolder: CUSTOMER
@@ -39,12 +39,18 @@ table SV_V2_MANY_TO_MANY
 	column TARGET_TOTAL
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 852d947e-9045-4b57-98f6-475de7f88c9f
+		lineageTag: 1149c404-3c90-4265-89b8-101b98d57cfd
 		summarizeBy: none
 		sourceColumn: TARGET_TOTAL
 		displayFolder: TARGETS
 
 		annotation SummarizationSetBy = Automatic
+
+	measure 'Sum CUSTOMER_COUNT' = SUM('SV_V2_MANY_TO_MANY'[CUSTOMER_COUNT])
+		lineageTag: 3fde7681-e32b-4d17-9ff9-8049de6bdb3e
+
+	measure 'Sum TARGET_TOTAL' = SUM('SV_V2_MANY_TO_MANY'[TARGET_TOTAL])
+		lineageTag: 54d0c21c-f8cd-45c1-a85c-da67289e06d0
 
 	partition SV_V2_MANY_TO_MANY = m
 		mode: directQuery

@@ -1,13 +1,13 @@
 /// v3.4.0 fixture: synonyms, comments, named filters, sample values, tags, private fact, derived metric. Tables: CUSTOMER (PK C_CUSTKEY), NATION (PK N_NATIONKEY), ORDERS (PK O_ORDERKEY), REGION (PK R_REGIONKEY). Relationships: CUSTOMER → NATION, NATION → REGION, ORDERS → CUSTOMER. Filters: ORDERS.HIGH_VALUE, ORDERS.IS_OPEN, ORDERS.URGENT_ONLY
 table SV_V2_ORDERS
-	lineageTag: c20bd490-5254-41bf-b9d7-d23bb3758511
+	lineageTag: f0bb3826-3df7-401e-9613-10588a16885c
 
 	/// [Filter · ORDERS] Only open orders · Condition: O_ORDERSTATUS = 'O'
 	column IS_OPEN
 		dataType: boolean
 		formatString: """TRUE"";""TRUE"";""FALSE"""
 		sourceProviderType: bit
-		lineageTag: 74dc4026-1eb2-4183-9d66-ff0c2ed352ad
+		lineageTag: 60547e10-b76c-44a0-90c8-424cea5730be
 		summarizeBy: none
 		sourceColumn: IS_OPEN
 		displayFolder: ORDERS
@@ -18,7 +18,7 @@ table SV_V2_ORDERS
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 8badd0f9-57ef-408e-81a7-1199a8350f9d
+		lineageTag: 39daf9ac-9683-45fb-b8c9-fc29f8164ec8
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -29,7 +29,7 @@ table SV_V2_ORDERS
 	column NATION_NAME
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 740625c8-2bbb-4f38-b65d-1ed506e3baa0
+		lineageTag: 015301e7-3737-4000-a25d-4957aee3b5d1
 		summarizeBy: none
 		sourceColumn: NATION_NAME
 		displayFolder: NATION
@@ -40,7 +40,7 @@ table SV_V2_ORDERS
 	column ORDER_PRIORITY
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: edff6c6f-e332-42d3-81c5-445a5d5b9364
+		lineageTag: 60d5dc19-3431-4ad6-a1da-5333432a51fc
 		summarizeBy: none
 		sourceColumn: ORDER_PRIORITY
 		displayFolder: ORDERS
@@ -51,7 +51,7 @@ table SV_V2_ORDERS
 	column ORDER_STATUS
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 7a52bcb4-16e6-4129-aff5-7f5dd3b7eeee
+		lineageTag: 756a6ec0-914b-4ff9-b33e-95f17183e42f
 		summarizeBy: none
 		sourceColumn: ORDER_STATUS
 		displayFolder: ORDERS
@@ -62,7 +62,7 @@ table SV_V2_ORDERS
 	column ORDER_YEAR
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 05b5fe8d-43d1-4168-aa7d-9ba2b351e235
+		lineageTag: a616ccac-65ee-4fde-a34a-76213685731b
 		summarizeBy: none
 		sourceColumn: ORDER_YEAR
 		displayFolder: ORDERS
@@ -73,7 +73,7 @@ table SV_V2_ORDERS
 	column REGION_NAME
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: feaed969-4619-49f6-9239-6514ebafebe6
+		lineageTag: ad08127b-f57b-4530-b74d-9221b8174a95
 		summarizeBy: none
 		sourceColumn: REGION_NAME
 		displayFolder: REGION
@@ -84,7 +84,7 @@ table SV_V2_ORDERS
 	column CUSTOMER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: e8f65ed1-1e14-438f-ac04-5ff7d3ecfe41
+		lineageTag: e0f12491-2a29-488e-8131-4772d2e8a30d
 		summarizeBy: none
 		sourceColumn: CUSTOMER_COUNT
 		displayFolder: CUSTOMER
@@ -95,7 +95,7 @@ table SV_V2_ORDERS
 	column ORDER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 73794d49-1b70-4c2a-bdd4-728fb03b7c09
+		lineageTag: d628fdcd-4d12-4eea-943b-17329c66023b
 		summarizeBy: none
 		sourceColumn: ORDER_COUNT
 		displayFolder: ORDERS
@@ -106,7 +106,7 @@ table SV_V2_ORDERS
 	column REVENUE_PER_CUSTOMER
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 67a03b81-683e-40bf-b1dc-76e5d6ba0eab
+		lineageTag: ad97fec2-ff94-481c-b923-56b26fe93d8e
 		summarizeBy: none
 		sourceColumn: REVENUE_PER_CUSTOMER
 		displayFolder: Derived metrics
@@ -117,7 +117,7 @@ table SV_V2_ORDERS
 	column TOTAL_REVENUE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: b52598b0-c540-4527-a13c-5b91334cdb10
+		lineageTag: a0a44f7a-07a3-4344-a00a-fc698b6c6820
 		summarizeBy: none
 		sourceColumn: TOTAL_REVENUE
 		displayFolder: ORDERS
@@ -129,7 +129,7 @@ table SV_V2_ORDERS
 		dataType: boolean
 		formatString: """TRUE"";""TRUE"";""FALSE"""
 		sourceProviderType: bit
-		lineageTag: 96595d33-8c51-45ed-87e7-7908aa9d57d8
+		lineageTag: fc34c30b-e676-4bf5-b474-33413cd18ef2
 		summarizeBy: none
 		sourceColumn: HIGH_VALUE
 		displayFolder: ORDERS
@@ -140,7 +140,7 @@ table SV_V2_ORDERS
 	column ORDER_PRICE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 87cc2118-83f5-4794-8ae8-2b5c13560c1f
+		lineageTag: d6f85c09-4a8b-46b7-9616-b8108ffafa39
 		summarizeBy: none
 		sourceColumn: ORDER_PRICE
 		displayFolder: ORDERS
@@ -152,12 +152,24 @@ table SV_V2_ORDERS
 		dataType: boolean
 		formatString: """TRUE"";""TRUE"";""FALSE"""
 		sourceProviderType: bit
-		lineageTag: 15f35fe1-7d98-4764-a025-fe114a318573
+		lineageTag: fcd62b09-6364-44ae-afef-648a9b962592
 		summarizeBy: none
 		sourceColumn: URGENT_ONLY
 		displayFolder: ORDERS
 
 		annotation SummarizationSetBy = Automatic
+
+	measure 'Sum CUSTOMER_COUNT' = SUM('SV_V2_ORDERS'[CUSTOMER_COUNT])
+		lineageTag: e5aec276-373e-47f4-b24b-87d243506eef
+
+	measure 'Sum ORDER_COUNT' = SUM('SV_V2_ORDERS'[ORDER_COUNT])
+		lineageTag: 4b9298d6-d08c-4cb6-b505-63ccedd3122d
+
+	measure 'Sum REVENUE_PER_CUSTOMER' = SUM('SV_V2_ORDERS'[REVENUE_PER_CUSTOMER])
+		lineageTag: 23584cd7-2ae6-41ec-859e-4f129e2d215b
+
+	measure 'Sum TOTAL_REVENUE' = SUM('SV_V2_ORDERS'[TOTAL_REVENUE])
+		lineageTag: e7654139-b6e3-4958-8189-30eafe01ae09
 
 	partition SV_V2_ORDERS = m
 		mode: directQuery
