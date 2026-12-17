@@ -1,19 +1,23 @@
 # Known mismatches in the pbisv diff (DAX queries 18-30)
 
 Run with `tests/tools/run_pbisv.py`. Leg A = Power BI Desktop through this connector, B = the
-Snowflake XMLA endpoint (private preview), C = `SEMANTIC_VIEW()` SQL. Every C result below was
+Snowflake XMLA endpoint (private preview), C = `SEMANTIC_VIEW()` SQL. Every A and C result below was
 checked against base-table SQL (`tests/integration/test_oracle.py`). A difference between B and
-C is therefore an XMLA endpoint gap, not a connector bug.
+A/C is therefore an XMLA endpoint gap, not a connector bug.
 
-Observed 2026-12-17, endpoint `XMLAENDPOINT` on the test account.
+Observed 2026-12-17: endpoint `XMLAENDPOINT` on the test account, Desktop 2.160 on the VM signed in
+as `PBI_SVC` (`PBI_SVC_ROLE`), pbisv truth = leg A.
 
-| Query | B (XMLA) | C (SQL) and oracle | Cause |
-|---|---|---|---|
-| 22, 23 (`SV_V2_VARIABLES`) | Error: `COUNT_IF requires a boolean expression as argument` | Correct | The XMLA endpoint doesn't support semantic view variables: `COUNT_IF(INCLUDE_OPEN OR ...)` fails in query planning. Variables only work through this connector's `(parameters)` item and SQL. |
-| 26 semi-additive | AMERICA `CLOSING_BALANCE` 5500 (sum of all snapshots) | 1700 (latest snapshot) | XMLA ignores `NON ADDITIVE BY`. |
-| 27 many-to-many | AUTOMOBILE `TARGET_TOTAL` 1660 | 150 | XMLA fans the many-to-many join out instead of resolving it. |
-| 21 derived metric, 28 LOD | Within tolerance | | XMLA returns four decimal places. |
-| 24 measure filter | Not sent | | pbisv doesn't translate `FILTER` over a measure. Leg A only. |
-| 30 aggregate over a fact | Not sent | | pbisv doesn't translate an implicit `AVERAGE` next to a metric. Leg A only. |
+| Query | A (Desktop) | B (XMLA) | C (SQL) | Cause |
+|---|---|---|---|---|
+| 18, 19, 20 named filters, 25 `IS_ENUM` | Pass | Pass | Pass | |
+| 21 derived metric, 29 `IMPORTS` | Pass | Within tolerance | Pass | XMLA returns four decimal places. |
+| 22 variables, `MinPrice` parameter | PREMIUM 28,824,562,037.13 / 85,937 (oracle) | Error: `COUNT_IF requires a boolean expression` | View defaults (1,500,000 rows) | XMLA doesn't support semantic view variables. pbisv's SQL leg can't pass the M parameter, so it runs with the defaults. |
+| 23 variables, defaults | 1,500,000 | Error, as 22 | 1,500,000 | As 22. |
+| 24 measure filter | Pass | Pass | Not sent | pbisv doesn't translate `FILTER` over a measure to SQL. |
+| 26 semi-additive | AMERICA 1700 | 5500 (sum of all snapshots) | 1700 | XMLA ignores `NON ADDITIVE BY`. |
+| 27 many-to-many | AUTOMOBILE 150 | 1660 | 150 | XMLA fans the many-to-many join out instead of resolving it. |
+| 28 LOD | 14.9654 | 14.9654 | 14.965436 | The model column is Fixed decimal (`dataType: decimal`), which Power BI rounds to four places. The generator maps every NUMBER to Fixed decimal (`streamlit/utils/type_mappings.py`), whatever its scale. |
+| 30 aggregate over a fact | AFRICA avg 151,274.6875 (oracle 151,274.68745935) | 151,626.0496 | Not sent | XMLA averages over a different grain. The connector folds `AVERAGE` to `SUM`/`COUNT` and matches the oracle. pbisv doesn't translate an implicit `AVERAGE` next to a metric to SQL. |
 
-Queries 18, 19, 20 (named filters), 25 (`IS_ENUM`) and 29 (`IMPORTS`) match exactly on B and C.
+Results (JSON, HTML, JUnit) from the Desktop run are in `results/pbisv-desktop/` (not committed).

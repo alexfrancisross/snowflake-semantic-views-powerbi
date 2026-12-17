@@ -10,6 +10,10 @@ run without Desktop. These checks need a person at Desktop. Put screenshots in
    `connector\build.ps1 -Deploy`.
 2. File > Options > Security > Data Extensions: "Allow any extension to load without validation".
 3. Restart Desktop.
+4. The role Desktop signs in with needs USAGE on `TPCH_RICH_SVS_V2` and `TPCH_RICH_TABLES_V2`,
+   SELECT on the v2 tables and SELECT, REFERENCES on the v2 semantic views. Otherwise the v2
+   tables fail with "Semantic view ... not found" and pbisv's Desktop leg times out. Granted to
+   `PBI_SVC_ROLE` on 2026-12-17.
 
 ## Checks
 
