@@ -276,37 +276,11 @@ Run the scripts in order (01, 02, 03, 04) to create a complete test environment.
 
 ## Known Limitations
 
-### Preview Errors for Complex Semantic Views
+### Previews of Views with Incompatible Members
 
-Some semantic views may display errors in Power BI's Navigator preview pane or Power Query Editor. This is expected behavior and does not prevent the view from working.
+The Navigator preview asks for every column of a view at once. Snowflake refuses a query that combines members with incompatible grain or join paths, so a view whose members can't all be queried together shows an error in the preview. The view still works: click **Load** and pick compatible columns in your report.
 
-![Preview error in Navigator](img/preview-error-navigator.png)
-**Example: Preview error when selecting a complex semantic view**
-
-**Why this happens:**
-
-When Power BI previews a semantic view, it attempts to query all columns at once (`SELECT *`). Snowflake Semantic Views enforce relationship constraints—dimensions and metrics must have compatible granularity and join paths. Complex views with multiple entity relationships may have column combinations that cannot be queried together in a single statement.
-
-For example, a semantic view might define:
-- Metrics from LINEITEM (fine grain)
-- Metrics from PARTSUPP (different grain)
-- Dimensions from both SUPPLIER and PART paths
-
-While each column works individually, selecting all columns simultaneously violates Snowflake's granularity rules, causing a preview error.
-
-**The workaround:**
-
-1. In the Navigator, click **Load** instead of previewing
-2. In the data model, select only the columns you need for your report
-3. Power BI will generate proper queries for your specific column selections
-
-**Sample views with preview limitations:**
-
-From the `tpch_sample_data/` scripts, these views may show preview errors:
-- `SV_SUPPLY_CHAIN` - M:M bridge table creates granularity conflicts
-- `SV_LINEITEM_DETAIL` - 7-table join with mixed entity granularity
-
-These views work correctly in DirectQuery when you select compatible column combinations (e.g., dimensions from one path with their related metrics).
+The sample views `SV_SUPPLY_CHAIN` and `SV_LINEITEM_DETAIL`, which showed this error in earlier versions, preview without error in 3.4.0.
 
 ### TOPN Over a Grouped/Aggregated Result Does Not Fold
 

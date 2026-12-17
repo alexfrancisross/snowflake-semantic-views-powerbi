@@ -17,7 +17,7 @@ run without Desktop. These checks need a person at Desktop. Put screenshots in
 |---|---|---|
 | 1 | Get Data > search "Snowflake Semantic Views" | The new hexagon icon shows in Get Data, the Navigator and Data source settings. Add/Remove Programs shows it too. |
 | 2 | Navigator > `TPCH_RICH_DB` > `TPCH_RICH_SVS_V2` | `SV_V2_VARIABLES (parameters)` and `SV_V2_REQUIRED_VAR (parameters)` appear as function items next to the views. |
-| 3 | Preview `SV_SUPPLY_CHAIN` and `SV_LINEITEM_DETAIL` | Previews load (Phase 0 couldn't reproduce the README's "Preview Errors for Complex Semantic Views"). If they do, drop that limitation from the README. |
+| 3 | Preview `SV_SUPPLY_CHAIN` and `SV_LINEITEM_DETAIL` | Previews load. Checked 2026-12-17 with PQTest (`Table.FirstN(view, 200)`): 80 × 9 and 200 × 22; the README limitation is reworded. |
 | 4 | Load `SV_V2_ORDERS` in DirectQuery, hover a field in the Fields pane | The tooltip shows the description, e.g. `[Dimension · ORDERS] Order status: ... · Synonyms: status, fulfilment state`. |
 | 5 | Slicer on `URGENT_ONLY`, select TRUE; table of `REGION_NAME`, `ORDER_COUNT` | Counts match `test_named_filter` in `tests/integration/test_oracle.py`. |
 | 6 | Dynamic M parameter: open `tests/dax-studio/SnowflakeConnectorFixture.pbip`, add a disconnected table of prices, bind `MinPrice` to its column (Model view > column > Advanced > Bind to parameter), slicer on it | Changing the slicer changes `SV_V2_VARIABLES_PARAM` PRICE_TIER totals. At 300000: PREMIUM 28,824,562,037.13. |
