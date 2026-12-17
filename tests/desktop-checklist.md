@@ -17,6 +17,12 @@ run without Desktop. These checks need a person at Desktop. Put screenshots in
 
 ## Checks
 
+Status for 3.4.0 (2026-12-17): 3 done. The DAX diff (below) passed in Desktop, which covers the
+data behind 5 and 6. Checks 1, 2 and 4-8 in the UI, plus retaking the README screenshots
+`img/get-data-connector.png` and `img/navigator-data-preview.png`, are still open: they need
+clicks in Desktop. 2 and 7 already pass in PQTest (`SV-V2-VariablesFunctionItem`,
+`Neg-MissingRequiredVariable`).
+
 | # | Check | Pass when |
 |---|---|---|
 | 1 | Get Data > search "Snowflake Semantic Views" | The new hexagon icon shows in Get Data, the Navigator and Data source settings. Add/Remove Programs shows it too. |
