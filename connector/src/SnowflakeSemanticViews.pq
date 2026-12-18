@@ -2460,16 +2460,17 @@ GetHighCardinalityDimension = (context as record, qualifiedName as text, dimensi
 //
 GetPreviewFilterInfo = (context as record, qualifiedName as text, metadata as list) as record =>
     let
-        // Get dimension names only
-        dimensions = List.Transform(
-            List.Select(metadata, each [ColumnKind] = KIND_DIMENSION),
-            each [ColumnName]
-        ),
+        // Get dimension names only. A named filter is listed as a dimension, but selecting it
+        // without GROUP BY fails in Snowflake (000603 internal error), so it is left out
+        dimensions = List.Distinct(List.Transform(
+            List.Select(metadata, each [ColumnKind] = KIND_DIMENSION and not ([IsFilter]? ?? false)),
+            each [SourceColumn]? ?? [ColumnName]
+        )),
 
         // Skip if no dimensions (shouldn't happen for semantic views, but safety check)
         result = if List.IsEmpty(dimensions) then
             [Column = null, Cardinality = 0, SampleValue = null]
-        else
+        else try
             let
                 // Step 1: Find highest cardinality dimension (~300ms)
                 highCardDim = GetHighCardinalityDimension(context, qualifiedName, dimensions),
@@ -2484,9 +2485,13 @@ GetPreviewFilterInfo = (context as record, qualifiedName as text, metadata as li
 
                 _ = Diagnostics.Trace(TraceLevel.Information,
                     "PreviewOptimization/GetPreviewFilterInfo",
-                    [Column = highCardDim[Column], Cardinality = highCardDim[Cardinality], SampleValue = sampleValue])
+                    [Column = highCardDim[Column], Cardinality = highCardDim[Cardinality], SampleValue = sampleValue]),
+                info = [Column = highCardDim[Column], Cardinality = highCardDim[Cardinality], SampleValue = sampleValue]
             in
-                highCardDim & [SampleValue = sampleValue]
+                // Counting non-nulls reads every value, so a probe error is raised here, inside the try
+                if List.NonNullCount(Record.ToList(info)) >= 0 then info else info
+        // The probes only speed up the preview, so a failure means no preview filter
+        otherwise [Column = null, Cardinality = 0, SampleValue = null]
     in
         result;
 
@@ -3344,6 +3349,18 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
         // --- ParseSnowflakeServer: legacy locator + region format ---
         pLegacy = ParseSnowflakeServer("xy12345.eu-west-1.snowflakecomputing.com"),
 
+        // --- Preview probe: named filters left out, a failing probe gives no preview filter ---
+        pvMetadata = {
+            [ColumnName = "IS_OPEN", ColumnKind = KIND_DIMENSION, IsFilter = true, SourceColumn = "IS_OPEN"],
+            [ColumnName = "REGION", ColumnKind = KIND_DIMENSION, IsFilter = false, SourceColumn = "REGION"],
+            [ColumnName = "REGION_2", ColumnKind = KIND_DIMENSION, IsFilter = false, SourceColumn = "REGION"]},
+        pvExpectedProbe = "WITH sample_data AS (SELECT ""REGION"" FROM V LIMIT 1000) SELECT 'REGION' AS col, COUNT(DISTINCT ""REGION"") AS distinct_in_1000 FROM sample_data ORDER BY distinct_in_1000 DESC LIMIT 1",
+        pvContext = [ExecuteQuery = (sql as text) =>
+            if sql = pvExpectedProbe then #table({"COL", "DISTINCT_IN_1000"}, {{"REGION", 500}})
+            else #table({"REGION"}, {{"ASIA"}})],
+        pvInfo = GetPreviewFilterInfo(pvContext, "V", pvMetadata),
+        pvFailing = GetPreviewFilterInfo([ExecuteQuery = (sql as text) => error "000603 internal error"], "V", pvMetadata),
+
         // --- ParseSnowflakeServer: PrivateLink, org-account style (no region segment) ---
         pPrivateLinkOrg = ParseSnowflakeServer("myorg-myaccount.privatelink.snowflakecomputing.com"),
 
@@ -3670,6 +3687,9 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
             makeCase("GrainError_Generic", true, Text.StartsWith(geNoConflict, "Snowflake can't combine these fields in one query")),
             makeCase("GrainError_Detected_Code", true, IsGrainError("SQL compilation error: error 010956 ...")),
             makeCase("GrainError_NotDetected_Other", false, IsGrainError("Object does not exist")),
+
+            makeCase("Preview_Probe_SkipsFilterAndDuplicate", "REGION=ASIA", pvInfo[Column] & "=" & pvInfo[SampleValue]),
+            makeCase("Preview_Probe_ErrorMeansNoFilter", 0, List.Count(GeneratePreviewFilter(pvFailing))),
 
             makeCase("Describe_ViewComment", "View comment", dpMeta[Comment]),
             makeCase("Describe_Pk_ParsedFromJson", "O_ORDERKEY", Text.Combine(dpOrdersTable[Pk], ",")),

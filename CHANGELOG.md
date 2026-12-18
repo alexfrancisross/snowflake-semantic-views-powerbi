@@ -42,6 +42,10 @@ All notable changes to the Snowflake Semantic Views Power BI Connector.
 
 ### Fixed
 
+- **Navigator preview failed on a view with a named filter**: the preview probe selected
+  every dimension without `GROUP BY`, and Snowflake answers a bare named filter with an
+  internal error (000603). The probe now leaves filters out, and a failing probe only
+  turns off the preview filter.
 - **Generated models rounded high-scale numbers**: the PBIT/TMDL generator mapped every
   `NUMBER` to Fixed decimal, which keeps 4 decimal places, so `NUMBER(36,6)` showed
   14.9654 instead of 14.965436. A scale above 4 now maps to double.
