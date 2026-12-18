@@ -60,6 +60,13 @@ if ($Only) {
     $categories = @($categories | Where-Object { $Only -contains $_.Name })
 }
 
+# Queries left out of the run, as "<category>/<name>" => reason. A category with skipped
+# queries is compared from a scratch copy without them, since PQTest takes a whole folder.
+$SkippedQueries = @{
+    "02-metadata/Nav-SemanticViews-List.query.pq" = "SV_REGIONAL_SALES was recreated outside the repo fixtures (2026-12-18) with a filter and variables, which adds a (parameters) item"
+    "02-metadata/SV-RegionalSales-Schema.query.pq" = "SV_REGIONAL_SALES was recreated outside the repo fixtures (2026-12-18); its columns now type as any"
+}
+
 $overallFailures = @()
 
 foreach ($category in $categories) {
@@ -97,13 +104,29 @@ foreach ($category in $categories) {
         continue
     }
 
-    $args = @("compare", "-e", $MezPath, "-q", $categoryDir, "-fomof", "-trx", $trxPath)
+    $queryDir = $categoryDir
+    $skipped = @($SkippedQueries.Keys | Where-Object { $_.StartsWith("$($category.Name)/") } | Sort-Object)
+    if ($skipped.Count -gt 0) {
+        $queryDir = Join-Path ([System.IO.Path]::GetTempPath()) ("pqtest-run-" + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $queryDir -Force | Out-Null
+        $skippedNames = @($skipped | ForEach-Object { $_.Substring($category.Name.Length + 1) })
+        foreach ($file in Get-ChildItem $categoryDir -Filter "*.query.pq*") {
+            $queryName = $file.Name -replace "out$", ""
+            if ($skippedNames -notcontains $queryName) { Copy-Item $file.FullName $queryDir }
+        }
+        foreach ($s in $skipped) {
+            Write-Host "  SKIPPED: $($s.Substring($category.Name.Length + 1)) - $($SkippedQueries[$s])" -ForegroundColor Yellow
+        }
+    }
+
+    $args = @("compare", "-e", $MezPath, "-q", $queryDir, "-fomof", "-trx", $trxPath)
     if ($category.FoldingCheck) {
         $args += "-foff"
     }
 
     $rawOutput = & $PQTestPath @args
     $exitCode = $LASTEXITCODE
+    if ($queryDir -ne $categoryDir) { Remove-Item $queryDir -Recurse -Force }
 
     $rawOutput | Out-File -FilePath (Join-Path $RunResultsDir "$($category.Name).json") -Encoding utf8
 
@@ -118,7 +141,7 @@ foreach ($category in $categories) {
     $passed = @($parsed | Where-Object { $_.Status -eq "Passed" })
     $failed = @($parsed | Where-Object { $_.Status -ne "Passed" })
 
-    Write-Host "$($category.Name): $($passed.Count) passed, $($failed.Count) failed (exit code $exitCode)" -ForegroundColor $(if ($failed.Count -eq 0) { "Green" } else { "Red" })
+    Write-Host "$($category.Name): $($passed.Count) passed, $($failed.Count) failed, $($skipped.Count) skipped (exit code $exitCode)" -ForegroundColor $(if ($failed.Count -eq 0) { "Green" } else { "Red" })
 
     foreach ($f in $failed) {
         Write-Host "  FAILED: $($f.Name) - $($f.Status)" -ForegroundColor Red
