@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: variables with defaults. Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER. Variables: CUTOFF_DATE = TO_DATE('1995-01-01'), FOCUS_SEGMENT = 'BUILDING', INCLUDE_OPEN = TRUE, MIN_PRICE = 0
 table SV_V2_VARIABLES_PARAM
-	lineageTag: d3c2ef2f-06e6-4a28-ad76-29682b5315e5
+	lineageTag: fb0d90e3-9ece-4ce1-bc5a-6dbb0d648c26
 
 	/// [Dimension · ORDERS] HISTORIC before CUTOFF_DATE
 	column ERA
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 5eb41712-25f9-416a-9dbe-5ecf0c56ffac
+		lineageTag: f9c5284d-ee30-4f75-b4d0-ade1770e268b
 		summarizeBy: none
 		sourceColumn: ERA
 		displayFolder: ORDERS
@@ -18,7 +18,7 @@ table SV_V2_VARIABLES_PARAM
 		dataType: boolean
 		formatString: """TRUE"";""TRUE"";""FALSE"""
 		sourceProviderType: bit
-		lineageTag: 725ecba8-3f06-41e9-854e-c0989290b68d
+		lineageTag: e98943d0-bdd0-4bfa-8ad3-b7e678ee9976
 		summarizeBy: none
 		sourceColumn: IS_FOCUS_SEGMENT
 		displayFolder: CUSTOMER
@@ -29,7 +29,7 @@ table SV_V2_VARIABLES_PARAM
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: e2cfd90e-c061-4ff6-a143-5607f23a88e0
+		lineageTag: d1703753-bbe0-4d2b-bf5f-40e70d1d7f9d
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -40,7 +40,7 @@ table SV_V2_VARIABLES_PARAM
 	column PRICE_TIER
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 65449dd5-7793-480a-86e2-10f7d4b226be
+		lineageTag: e3ad740a-6218-4fe4-b60b-f835684e1b46
 		summarizeBy: none
 		sourceColumn: PRICE_TIER
 		displayFolder: ORDERS
@@ -51,7 +51,7 @@ table SV_V2_VARIABLES_PARAM
 	column OPEN_AWARE_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 4007e4da-b351-47d0-a286-983e7e9ffadb
+		lineageTag: d6b74e4e-a0e5-409f-99dc-2763340fb93c
 		summarizeBy: none
 		sourceColumn: OPEN_AWARE_COUNT
 		displayFolder: ORDERS
@@ -62,18 +62,29 @@ table SV_V2_VARIABLES_PARAM
 	column TOTAL_REVENUE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 729d0f8e-729c-49d9-831e-597c295c79a5
+		lineageTag: 41b5c5f0-a2b7-40de-871e-f84b8c7d2b04
 		summarizeBy: none
 		sourceColumn: TOTAL_REVENUE
 		displayFolder: ORDERS
 
 		annotation SummarizationSetBy = Automatic
 
+	/// [Fact · ORDERS] Order total price
+	column ORDER_PRICE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 9d2a109b-6c47-42e3-a311-f156c777e0d1
+		summarizeBy: none
+		sourceColumn: ORDER_PRICE
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
 	measure 'Sum OPEN_AWARE_COUNT (VARIABLES_PARAM)' = SUM('SV_V2_VARIABLES_PARAM'[OPEN_AWARE_COUNT])
-		lineageTag: 2b4dba25-b67e-4a07-9f71-e135918d6e77
+		lineageTag: cb53abef-f1cc-4057-bd80-956f3104d12e
 
 	measure 'Sum TOTAL_REVENUE (VARIABLES_PARAM)' = SUM('SV_V2_VARIABLES_PARAM'[TOTAL_REVENUE])
-		lineageTag: 5e2964ab-eda9-4440-ad80-47483e6cdf5f
+		lineageTag: 5a73ba63-57fc-41a6-8fa6-6f24f1ace182
 
 	partition SV_V2_VARIABLES_PARAM = m
 		mode: directQuery

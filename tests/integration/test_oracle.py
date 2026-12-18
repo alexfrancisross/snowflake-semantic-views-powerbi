@@ -118,25 +118,24 @@ class SemanticViewOracleTests(unittest.TestCase):
         self.assertEqual(escaped, [])
         self.assertEqual(len(unescaped), 2)  # UNITED KINGDOM, UNITED STATES
 
-    # --- Variables (F2/F3): SEMANTIC_VIEW() clause queries -------------------------------
+    # --- Variables (F2/F3): arguments to the view in the standard SQL FROM clause --------
 
-    def clause(self, select: str, body: str, outer: str = "") -> str:
-        return wrap(f"SELECT {select} FROM SEMANTIC_VIEW({SVS}.{body}) AS \"_sv\"{outer}")
+    def with_variables(self, select: str, view: str, arguments: str, rest: str = " GROUP BY 1") -> str:
+        return wrap(f"SELECT {select} FROM {SVS}.{view}({arguments}){rest}")
 
     def test_variable_number(self):
         self.assertSameRows(
-            self.clause('"PRICE_TIER" AS "PRICE_TIER", "TOTAL_REVENUE" AS "TOTAL_REVENUE"',
-                        'SV_V2_VARIABLES DIMENSIONS "ORDERS"."PRICE_TIER" METRICS "ORDERS"."TOTAL_REVENUE" '
-                        'VARIABLES "MIN_PRICE" => 300000::NUMBER(38,0)'),
+            self.with_variables('"PRICE_TIER" AS "PRICE_TIER", AGG("TOTAL_REVENUE") AS "TOTAL_REVENUE"',
+                                "SV_V2_VARIABLES", '"MIN_PRICE" => 300000::NUMBER(38,0)'),
             f"SELECT IFF(o.O_TOTALPRICE >= 300000, 'PREMIUM', 'STANDARD'), SUM(o.O_TOTALPRICE) "
             f"FROM {ORDERS_TO_CUSTOMER} GROUP BY 1",
         )
 
     def test_variable_date_and_dimension_filter(self):
         self.assertSameRows(
-            self.clause('"ERA" AS "ERA", "OPEN_AWARE_COUNT" AS "OPEN_AWARE_COUNT"',
-                        'SV_V2_VARIABLES DIMENSIONS "ORDERS"."ERA" METRICS "ORDERS"."OPEN_AWARE_COUNT" '
-                        'WHERE "MARKET_SEGMENT" = \'BUILDING\' VARIABLES "CUTOFF_DATE" => \'1996-06-30\'::DATE'),
+            self.with_variables('"ERA" AS "ERA", AGG("OPEN_AWARE_COUNT") AS "OPEN_AWARE_COUNT"',
+                                "SV_V2_VARIABLES", '"CUTOFF_DATE" => \'1996-06-30\'::DATE',
+                                ' WHERE "MARKET_SEGMENT" = \'BUILDING\' GROUP BY 1'),
             f"SELECT IFF(o.O_ORDERDATE < '1996-06-30', 'HISTORIC', 'RECENT'), COUNT(*) "
             f"FROM {ORDERS_TO_CUSTOMER} WHERE c.C_MKTSEGMENT = 'BUILDING' GROUP BY 1",
         )
@@ -144,28 +143,44 @@ class SemanticViewOracleTests(unittest.TestCase):
     def test_variable_text_with_quote_escaping(self):
         """A value with a quote and a backslash still binds as one literal (no rows match it)."""
         self.assertSameRows(
-            self.clause('"IS_FOCUS_SEGMENT" AS "IS_FOCUS_SEGMENT", "OPEN_AWARE_COUNT" AS "OPEN_AWARE_COUNT"',
-                        'SV_V2_VARIABLES DIMENSIONS "CUSTOMER"."IS_FOCUS_SEGMENT" METRICS "ORDERS"."OPEN_AWARE_COUNT" '
-                        'VARIABLES "FOCUS_SEGMENT" => \'O\'\'Brien\\\\x\'::VARCHAR(134217728)'),
+            self.with_variables('"IS_FOCUS_SEGMENT" AS "IS_FOCUS_SEGMENT", AGG("OPEN_AWARE_COUNT") AS "OPEN_AWARE_COUNT"',
+                                "SV_V2_VARIABLES", '"FOCUS_SEGMENT" => \'O\'\'Brien\\\\x\'::VARCHAR(134217728)'),
             f"SELECT FALSE, COUNT(*) FROM {ORDERS_TO_CUSTOMER}",
         )
 
     def test_variable_boolean_and_metric_filter(self):
         self.assertSameRows(
-            self.clause('"MARKET_SEGMENT" AS "MARKET_SEGMENT", "OPEN_AWARE_COUNT" AS "OPEN_AWARE_COUNT"',
-                        'SV_V2_VARIABLES DIMENSIONS "CUSTOMER"."MARKET_SEGMENT" METRICS "ORDERS"."OPEN_AWARE_COUNT" '
-                        'VARIABLES "INCLUDE_OPEN" => FALSE::BOOLEAN',
-                        ' WHERE "OPEN_AWARE_COUNT" > 153200'),
+            wrap(f'SELECT * FROM (SELECT "MARKET_SEGMENT" AS "MARKET_SEGMENT", AGG("OPEN_AWARE_COUNT") AS "OPEN_AWARE_COUNT" '
+                 f'FROM {SVS}.SV_V2_VARIABLES("INCLUDE_OPEN" => FALSE::BOOLEAN) GROUP BY 1) AS "_" '
+                 f'WHERE "OPEN_AWARE_COUNT" > 153200'),
             f"SELECT c.C_MKTSEGMENT, COUNT_IF(o.O_ORDERSTATUS <> 'O') FROM {ORDERS_TO_CUSTOMER} GROUP BY 1 "
             f"HAVING COUNT_IF(o.O_ORDERSTATUS <> 'O') > 153200",
         )
 
+    def test_variable_with_fact_next_to_dimension(self):
+        """Facts can be selected next to dimensions with variables set (SEMANTIC_VIEW() rejects this, 010935)."""
+        self.assertSameRows(
+            self.with_variables('"PRICE_TIER" AS "PRICE_TIER", SUM("ORDER_PRICE") AS "ORDER_PRICE"',
+                                "SV_V2_VARIABLES", '"MIN_PRICE" => 300000::NUMBER(38,0)'),
+            f"SELECT IFF(o.O_TOTALPRICE >= 300000, 'PREMIUM', 'STANDARD'), SUM(o.O_TOTALPRICE) "
+            f"FROM {ORDERS_TO_CUSTOMER} GROUP BY 1",
+        )
+
     def test_required_variable(self):
         self.assertSameRows(
-            self.clause('"ORDER_STATUS" AS "ORDER_STATUS", "YEAR_REVENUE" AS "YEAR_REVENUE"',
-                        'SV_V2_REQUIRED_VAR DIMENSIONS "ORDERS"."ORDER_STATUS" METRICS "ORDERS"."YEAR_REVENUE" '
-                        'VARIABLES "TARGET_YEAR" => 1997::NUMBER(38,0)'),
+            self.with_variables('"ORDER_STATUS" AS "ORDER_STATUS", AGG("YEAR_REVENUE") AS "YEAR_REVENUE"',
+                                "SV_V2_REQUIRED_VAR", '"TARGET_YEAR" => 1997::NUMBER(38,0)'),
             f"SELECT O_ORDERSTATUS, SUM(IFF(YEAR(O_ORDERDATE) = 1997, O_TOTALPRICE, 0)) FROM {T}.ORDERS GROUP BY 1",
+        )
+
+    def test_countrows_counts_the_null_group(self):
+        """COUNTROWS renders as COUNT(IFF(dim IS NULL, 0, 1)), so the NULL group isn't counted as 0."""
+        # COALESCE outside the connector's query only so the rows sort; the NULL group stays a group
+        self.assertSameRows(
+            f'SELECT COALESCE("PRIORITY_OR_NULL", \'(null)\'), "RowCount" FROM ('
+            f'SELECT "PRIORITY_OR_NULL" AS "PRIORITY_OR_NULL", COUNT(IFF("PRIORITY_OR_NULL" IS NULL, 0, 1)) AS "RowCount" '
+            f'FROM {SVS}.SV_V2_ORDERS GROUP BY 1) AS "_"',
+            f"SELECT COALESCE(NULLIF(O_ORDERPRIORITY, '5-LOW'), '(null)'), COUNT(*) FROM {T}.ORDERS GROUP BY 1",
         )
 
     def test_required_variable_missing_fails(self):

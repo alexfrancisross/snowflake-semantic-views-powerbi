@@ -159,7 +159,7 @@ Orders = SV{[name = "SV_ORDERS (parameters)"]}[Data](#date(1996, 6, 30), null, n
 - A variable with no default must be set; otherwise the query fails before it reaches Snowflake with a message naming the variable.
 - To set a variable from a slicer, create a Power Query parameter, pass it to the function, and [bind it to a field](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-dynamic-m-query-parameters) (dynamic M parameter).
 - The plain `<view>` item is unchanged and always uses the defaults, so existing reports keep working.
-- The `(parameters)` item lists dimensions and metrics only: Snowflake's `SEMANTIC_VIEW()` clause, which is the only place variables can be set, can't return facts next to them. Distinct counts, row counts and other aggregates of dimensions aren't available on this item either; use the view's metrics.
+- The values are passed as arguments to the view in the generated standard SQL, `FROM "DB"."SCHEMA"."SV_ORDERS"("MIN_PRICE" => 300000::NUMBER(38,0))`, so the `(parameters)` item supports everything the plain item does: facts next to dimensions, row counts, distinct counts and other aggregates of dimensions.
 
 ## Building the Connector from Source
 
@@ -341,6 +341,12 @@ measure is blank).
 `SUM(ORDER_COUNT)`) instead of `COUNTROWS()` when you need a true
 underlying fact count. You can cross-check that sum against a grand-total
 `ROW()` query with no dimensions to confirm it adds up correctly.
+
+`COUNTROWS` renders as `COUNT(IFF("<first grouped column>" IS NULL, 0, 1))`, so the
+group where that column is NULL is counted too (a plain `COUNT("<column>")` would
+return 0 there). With no dimension or fact grouped, `COUNTROWS` isn't folded:
+Snowflake rejects `COUNT(*)` on a semantic view, and counting an ungrouped column
+would give the row count of whichever logical table that column belongs to.
 
 ### Power BI Service and Gateway Configuration
 

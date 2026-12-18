@@ -48,6 +48,11 @@ let
         "{""object_kind"":""METRIC"",""object_name"":""OPEN_AWARE_COUNT"",""parent_entity"":""ORDERS"",""property"":""DATA_TYPE"",""property_value"":""NUMBER(13,0)""}" & "," &
         "{""object_kind"":""METRIC"",""object_name"":""OPEN_AWARE_COUNT"",""parent_entity"":""ORDERS"",""property"":""COMMENT"",""property_value"":""Order count; excludes open orders when INCLUDE_OPEN is FALSE""}" & "," &
         "{""object_kind"":""METRIC"",""object_name"":""OPEN_AWARE_COUNT"",""parent_entity"":""ORDERS"",""property"":""ACCESS_MODIFIER"",""property_value"":""PUBLIC""}" & "," &
+        "{""object_kind"":""FACT"",""object_name"":""ORDER_PRICE"",""parent_entity"":""ORDERS"",""property"":""TABLE"",""property_value"":""ORDERS""}" & "," &
+        "{""object_kind"":""FACT"",""object_name"":""ORDER_PRICE"",""parent_entity"":""ORDERS"",""property"":""EXPRESSION"",""property_value"":""O_TOTALPRICE""}" & "," &
+        "{""object_kind"":""FACT"",""object_name"":""ORDER_PRICE"",""parent_entity"":""ORDERS"",""property"":""DATA_TYPE"",""property_value"":""NUMBER(12,2)""}" & "," &
+        "{""object_kind"":""FACT"",""object_name"":""ORDER_PRICE"",""parent_entity"":""ORDERS"",""property"":""COMMENT"",""property_value"":""Order total price""}" & "," &
+        "{""object_kind"":""FACT"",""object_name"":""ORDER_PRICE"",""parent_entity"":""ORDERS"",""property"":""ACCESS_MODIFIER"",""property_value"":""PUBLIC""}" & "," &
         "{""object_kind"":""DIMENSION"",""object_name"":""PRICE_TIER"",""parent_entity"":""ORDERS"",""property"":""TABLE"",""property_value"":""ORDERS""}" & "," &
         "{""object_kind"":""DIMENSION"",""object_name"":""PRICE_TIER"",""parent_entity"":""ORDERS"",""property"":""EXPRESSION"",""property_value"":""CASE WHEN O_TOTALPRICE >= MIN_PRICE THEN 'PREMIUM' ELSE 'STANDARD' END""}" & "," &
         "{""object_kind"":""DIMENSION"",""object_name"":""PRICE_TIER"",""parent_entity"":""ORDERS"",""property"":""DATA_TYPE"",""property_value"":""VARCHAR(8)""}" & "," &

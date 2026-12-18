@@ -18,9 +18,11 @@ All notable changes to the Snowflake Semantic Views Power BI Connector.
   `WHERE "URGENT_ONLY" = TRUE`.
 - **Semantic view variables**: a view with `VARIABLES` gets a second navigator item,
   `<view> (parameters)`, a function with one optional typed parameter per variable,
-  usable from a dynamic M parameter. It emits `SEMANTIC_VIEW(... VARIABLES v => value)`;
-  a required variable with no value fails before the query runs. The plain item and
-  every existing query's SQL are unchanged.
+  usable from a dynamic M parameter. The values are passed as arguments to the view in
+  the standard SQL FROM clause (`FROM "DB"."S"."SV"("V" => value::TYPE)`), so the item
+  supports facts, row counts, distinct counts and computed columns like the plain item.
+  A required variable with no value fails before the query runs. The plain item's SQL
+  is unchanged.
 - **`SnowflakeSemanticViews.Query(server, warehouse, query)`**: runs a
   `SELECT ... FROM SEMANTIC_VIEW(...)` or `WITH ... AS SEMANTIC VIEW` statement as
   written (no folding). Other SQL is rejected.
@@ -40,6 +42,9 @@ All notable changes to the Snowflake Semantic Views Power BI Connector.
 
 ### Fixed
 
+- **COUNTROWS returned 0 for a NULL group**: it rendered as `COUNT("<dimension>")`, which
+  skips NULLs, so the group where the counted dimension is NULL showed 0. It now renders
+  as `COUNT(IFF("<dimension>" IS NULL, 0, 1))`.
 - **Wrong totals from unmappable aggregates**: `OnGroup` used to substitute a metric
   by position when it couldn't map an aggregate. It now maps the aggregate or raises
   an error.

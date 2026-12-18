@@ -99,6 +99,11 @@ let
         "{""object_kind"":""DIMENSION"",""object_name"":""ORDER_YEAR"",""parent_entity"":""ORDERS"",""property"":""DATA_TYPE"",""property_value"":""NUMBER(4,0)""}" & "," &
         "{""object_kind"":""DIMENSION"",""object_name"":""ORDER_YEAR"",""parent_entity"":""ORDERS"",""property"":""COMMENT"",""property_value"":""Year the order was placed""}" & "," &
         "{""object_kind"":""DIMENSION"",""object_name"":""ORDER_YEAR"",""parent_entity"":""ORDERS"",""property"":""ACCESS_MODIFIER"",""property_value"":""PUBLIC""}" & "," &
+        "{""object_kind"":""DIMENSION"",""object_name"":""PRIORITY_OR_NULL"",""parent_entity"":""ORDERS"",""property"":""TABLE"",""property_value"":""ORDERS""}" & "," &
+        "{""object_kind"":""DIMENSION"",""object_name"":""PRIORITY_OR_NULL"",""parent_entity"":""ORDERS"",""property"":""EXPRESSION"",""property_value"":""NULLIF(O_ORDERPRIORITY, '5-LOW')""}" & "," &
+        "{""object_kind"":""DIMENSION"",""object_name"":""PRIORITY_OR_NULL"",""parent_entity"":""ORDERS"",""property"":""DATA_TYPE"",""property_value"":""VARCHAR(15)""}" & "," &
+        "{""object_kind"":""DIMENSION"",""object_name"":""PRIORITY_OR_NULL"",""parent_entity"":""ORDERS"",""property"":""COMMENT"",""property_value"":""Order priority, NULL for 5-LOW (a dimension with a NULL group)""}" & "," &
+        "{""object_kind"":""DIMENSION"",""object_name"":""PRIORITY_OR_NULL"",""parent_entity"":""ORDERS"",""property"":""ACCESS_MODIFIER"",""property_value"":""PUBLIC""}" & "," &
         "{""object_kind"":""METRIC"",""object_name"":""TOTAL_REVENUE"",""parent_entity"":""ORDERS"",""property"":""TABLE"",""property_value"":""ORDERS""}" & "," &
         "{""object_kind"":""METRIC"",""object_name"":""TOTAL_REVENUE"",""parent_entity"":""ORDERS"",""property"":""EXPRESSION"",""property_value"":""SUM(O_TOTALPRICE)""}" & "," &
         "{""object_kind"":""METRIC"",""object_name"":""TOTAL_REVENUE"",""parent_entity"":""ORDERS"",""property"":""DATA_TYPE"",""property_value"":""NUMBER(24,2)""}" & "," &

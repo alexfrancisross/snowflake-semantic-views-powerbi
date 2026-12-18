@@ -61,11 +61,11 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
 |---|---|---|
 | Does a named filter work in standard SQL? | **Yes.** `WHERE "URGENT_ONLY"`, `WHERE ORDERS.URGENT_ONLY`, `= TRUE` and `NOT "URGENT_ONLY"` all work, as do dimension filters such as `IS_OPEN`. | F1 stays on the `AGG()` path. No `SEMANTIC_VIEW()` emitter is needed for filters. |
 | Can a filter column be selected or grouped? | **Yes**, it groups as TRUE/FALSE. | No error is needed. The column is just a boolean with a `[Filter]` description. |
-| Can `SEMANTIC_VIEW(...)` sit inside the connector's outer wrapper (`SELECT * FROM (...) AS "_" WHERE ... ORDER BY ... LIMIT`) or under an outer `GROUP BY`? | Yes | F3 reuses the existing wrapper. |
-| FACTS and DIMENSIONS together in `SEMANTIC_VIEW()`? | **No** (010935) | F3 only handles dimensions and metrics. Queries with facts stay on the `AGG()` path, so variables can't be combined with fact columns. |
-| Set variables from standard SQL? | No syntax exists | Variables require F3 |
+| Can `SEMANTIC_VIEW(...)` sit inside the connector's outer wrapper (`SELECT * FROM (...) AS "_" WHERE ... ORDER BY ... LIMIT`) or under an outer `GROUP BY`? | Yes | The native-query passthrough relies on it. |
+| FACTS and DIMENSIONS together in `SEMANTIC_VIEW()`? | **No** (010935) | One reason variables use the standard SQL form below. |
+| Set variables from standard SQL? | **Yes**, as arguments to the view in the FROM clause: `FROM "DB"."S"."SV"("MIN_PRICE" => 300000::NUMBER(38,0), ...)`, with quoted or bare names. Works with facts next to dimensions, `HAVING`, `ORDER BY AGG()`, `LIMIT` and the outer wrapper (re-verified 2026-12-18). The `VARIABLES` keyword in standard SQL is a syntax error (001003). | F3 passes variables as FROM-clause arguments on the `AGG()` path; the `SEMANTIC_VIEW()` emitter was removed. |
 | Variable values: types and escaping | `NUMBER`, `'...'::DATE` and `DATE '...'`, `'O''Brien'`, `TRUE/FALSE` and `NULL` all work. Variables also work inside `WHERE`. | Inline escaped literals through `FormatSqlValue` |
-| Missing required variable | **010930** `No value provided for variable 'X', and no default value is defined.` in both paths | Check before execution in the connector and raise a clear error. If the error does reach Snowflake, map 010930. |
+| Missing required variable | **010930** `No value provided for variable 'X', and no default value is defined.` in both forms. An unknown or wrong-case name is 010928 and a wrong type 010916, also identical in both forms. | Check before execution in the connector and raise a clear error. If the error does reach Snowflake, map 010930. |
 | Dimension-only query on a view with a required variable | Works (the variable is only referenced by a metric) | Navigation and the preview's dimension probe don't fail |
 | Grain or "not related" errors | **None found**, even for a coarse metric split by a finer dimension (ORDERS.ORDER_COUNT by LINEITEM.SHIP_MODE returns per-ship-mode order counts). For every metric in `SV_LINEITEM_DETAIL`, `SV_SUPPLY_CHAIN`, `SV_CUSTOMER_ORDERS`, `SV_V2_ORDERS` and `SV_V2_LOD`, `FOR METRIC` lists every dimension, and `CUSTOMER_COUNT` by `ORDER_STATUS` (a many-side dimension) returns rows. | 1c is still worth doing for views that do raise it, but it is rarer than assumed. Keep the explanation generic and key it on `FOR METRIC`. |
 | README "preview errors on complex views" | **No longer reproduce.** The connector-style all-columns query (`dims + facts + AGG(metrics) GROUP BY dims`) succeeds on `SV_SUPPLY_CHAIN` and `SV_LINEITEM_DETAIL`. | Re-check in the Desktop Navigator on the VM, then update the README limitation. |
@@ -74,7 +74,7 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
 | Ad-hoc `WITH x AS SEMANTIC VIEW` | **Syntax error** in every form tried (`001003 unexpected 'SEMANTIC'`) | Not enabled on this account. The capability probe returns unsupported, and F5 is passthrough-only for `SEMANTIC_VIEW(`. |
 | LOD, semi-additive, range, `USING`, many-to-many, derived metrics, materialized view through standard SQL | All work, and the results match hand checks (for example closing balance EUROPE 2300 = 1500 + 800; M:M targets AUTOMOBILE 150 = 100 + 50) | Regression tests only |
 | Private fact queried by name | 000904 invalid identifier | It never appears in SHOW, so this can't come from the connector |
-| Row-count shape `COUNT("dim")` on a filter view | Works | No change |
+| Row-count shape `COUNT("dim")` on a filter view | Works, but returns 0 for the group where `dim` is NULL | COUNTROWS renders as `COUNT(IFF("dim" IS NULL, 0, 1))` (`SV_V2_ORDERS.PRIORITY_OR_NULL`: 0 before, 300589 after, equal to `ORDER_COUNT`) |
 | Plain aggregates on dimensions and facts (`MIN/MAX/SUM/AVG/COUNT/COUNT(DISTINCT)` next to `AGG(metric)`) | Work in standard SQL | OnGroup emits them instead of substituting a metric by position (the old fallback returned wrong totals) |
 | Aggregates M can't express (e.g. `List.Product`) | Power Query never calls `OnGroup`; it evaluates locally over the all-columns query | Not interceptable by the connector; in DirectQuery the visual fails to fold. Documented limitation. |
 
@@ -96,8 +96,8 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
 
 - `SHOW SEMANTIC VARIABLES IN SCHEMA` lists variables alphabetically with `data_type` and
   `default_value` (NULL = required). The `(parameters)` function's arguments follow this order.
-- Variables mode (`SEMANTIC_VIEW(... VARIABLES ...)` inside the outer wrapper) returns the
-  oracle values for NUMBER, DATE, VARCHAR, BOOLEAN and a required variable
+- Variables mode (FROM-clause arguments, `"SV"("V" => value::TYPE)`; before 2026-12-18
+  `SEMANTIC_VIEW(... VARIABLES ...)`) returns the oracle values for NUMBER, DATE, VARCHAR, BOOLEAN and a required variable
   (`03-data/SV-V2-Variables-*`, `SV-V2-RequiredVariable`, `tests/integration/test_oracle.py`).
 - With no variable values the `(parameters)` item returns exactly what the plain item does.
 - A filter on a `Table.Group` output column (`[Revenue] > 0`) used to fail in both paths

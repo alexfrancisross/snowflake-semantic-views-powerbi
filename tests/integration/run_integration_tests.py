@@ -86,9 +86,9 @@ class SnowflakeSemanticViewSQLTests(unittest.TestCase):
             self.assertGreater(row[1], 1000000)
 
     def test_countrows_renders_as_count_column_not_star(self):
-        """COUNTROWS must render as COUNT("<col>"), never COUNT(*) (v3.3.2 regression)."""
+        """COUNTROWS must render as COUNT(IFF("<col>" IS NULL, 0, 1)), never COUNT(*) (v3.3.2 regression)."""
         sql = (
-            f'SELECT "REGION_NAME" AS "REGION_NAME", COUNT("REGION_NAME") AS "RowCount" '
+            f'SELECT "REGION_NAME" AS "REGION_NAME", COUNT(IFF("REGION_NAME" IS NULL, 0, 1)) AS "RowCount" '
             f'FROM {DATABASE}.{SCHEMA}.SV_REGIONAL_SALES GROUP BY 1 ORDER BY 1'
         )
         columns, rows = self.query(sql)

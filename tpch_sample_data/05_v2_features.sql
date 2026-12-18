@@ -126,6 +126,8 @@ DIMENSIONS (
     ORDERS.ORDER_STATUS AS O_ORDERSTATUS
         WITH SYNONYMS ('status', 'fulfilment state') COMMENT = 'Order status: F=Fulfilled, O=Open, P=Pending',
     ORDERS.ORDER_PRIORITY AS O_ORDERPRIORITY COMMENT = 'Order priority (1-URGENT to 5-LOW)',
+    ORDERS.PRIORITY_OR_NULL AS NULLIF(O_ORDERPRIORITY, '5-LOW')
+        COMMENT = 'Order priority, NULL for 5-LOW (a dimension with a NULL group)',
     ORDERS.ORDER_YEAR AS YEAR(O_ORDERDATE) COMMENT = 'Year the order was placed',
     ORDERS.IS_OPEN LABELS = (FILTER) AS O_ORDERSTATUS = 'O' COMMENT = 'Only open orders',
     CUSTOMER.MARKET_SEGMENT AS C_MKTSEGMENT
@@ -168,7 +170,7 @@ COMMENT = 'v3.4.0 fixture: SAMPLE_VALUES with and without IS_ENUM';
 
 -- ============================================================================
 -- SEMANTIC VIEW: SV_V2_VARIABLES
--- Variables with defaults, one per type
+-- Variables with defaults, one per type, and a fact to select next to dimensions
 -- ============================================================================
 CREATE OR REPLACE SEMANTIC VIEW TPCH_RICH_SVS_V2.SV_V2_VARIABLES
 TABLES (
@@ -183,6 +185,9 @@ VARIABLES (
     FOCUS_SEGMENT VARCHAR DEFAULT 'BUILDING' COMMENT = 'Segment flagged as focus',
     CUTOFF_DATE DATE DEFAULT TO_DATE('1995-01-01') COMMENT = 'Orders before this date are HISTORIC',
     INCLUDE_OPEN BOOLEAN DEFAULT TRUE COMMENT = 'Count open orders in OPEN_AWARE_COUNT'
+)
+FACTS (
+    ORDERS.ORDER_PRICE AS O_TOTALPRICE COMMENT = 'Order total price'
 )
 DIMENSIONS (
     ORDERS.PRICE_TIER AS CASE WHEN O_TOTALPRICE >= MIN_PRICE THEN 'PREMIUM' ELSE 'STANDARD' END
