@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: SAMPLE_VALUES with and without IS_ENUM. Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER
 table SV_V2_SAMPLE_VALUES
-	lineageTag: 51c8019b-d9e7-4c87-95bb-2c54f41d4592
+	lineageTag: 25e12e69-0192-4dc5-b598-ce30bda00dda
 
 	/// [Dimension · CUSTOMER] Market segment (examples only) · Values: AUTOMOBILE, BUILDING, FURNITURE
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 10009398-7bc1-4e82-9b81-fcd1759e2c25
+		lineageTag: a1f6a39b-1ce3-4456-a388-6f7480add53e
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -17,7 +17,7 @@ table SV_V2_SAMPLE_VALUES
 	column ORDER_STATUS
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 7f75e867-b4de-480c-b528-6f3915ba79bb
+		lineageTag: 781c417e-f89c-429c-b7bc-c1e78189a2e6
 		summarizeBy: none
 		sourceColumn: ORDER_STATUS
 		displayFolder: ORDERS
@@ -28,7 +28,7 @@ table SV_V2_SAMPLE_VALUES
 	column TOTAL_REVENUE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 25926c37-a0a4-42d9-9bef-8cf8a3d46684
+		lineageTag: 6aa6c861-9f66-48ab-8246-70b5e5a018cb
 		summarizeBy: none
 		sourceColumn: TOTAL_REVENUE
 		displayFolder: ORDERS
@@ -36,7 +36,7 @@ table SV_V2_SAMPLE_VALUES
 		annotation SummarizationSetBy = Automatic
 
 	measure 'Sum TOTAL_REVENUE (SAMPLE_VALUES)' = SUM('SV_V2_SAMPLE_VALUES'[TOTAL_REVENUE])
-		lineageTag: 25b770b7-93ea-4b06-891f-f18ca36b6c11
+		lineageTag: 75d04779-2eb1-4213-9886-d099788b13c9
 
 	partition SV_V2_SAMPLE_VALUES = m
 		mode: directQuery

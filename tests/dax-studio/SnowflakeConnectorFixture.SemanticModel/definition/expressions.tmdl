@@ -1,5 +1,5 @@
 expression MinPrice = 300000 meta [IsParameterQuery=true, Type="Number", IsParameterQueryRequired=true]
-	lineageTag: 81f8a6db-49dd-4611-89d7-329e75b7fce9
+	lineageTag: dc9d1cb8-1ef6-4b4d-80b8-50a2d58a3240
 
 	annotation PBI_ResultType = Number
 

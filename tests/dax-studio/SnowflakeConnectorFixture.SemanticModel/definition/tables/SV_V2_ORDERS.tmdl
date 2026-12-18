@@ -1,13 +1,13 @@
 /// v3.4.0 fixture: synonyms, comments, named filters, sample values, tags, private fact, derived metric. Tables: CUSTOMER (PK C_CUSTKEY), NATION (PK N_NATIONKEY), ORDERS (PK O_ORDERKEY), REGION (PK R_REGIONKEY). Relationships: CUSTOMER → NATION, NATION → REGION, ORDERS → CUSTOMER. Filters: ORDERS.HIGH_VALUE, ORDERS.IS_OPEN, ORDERS.URGENT_ONLY
 table SV_V2_ORDERS
-	lineageTag: cece0c4c-078b-4b8a-ac35-26290a712acf
+	lineageTag: 78793849-1cc5-4950-8514-d589bd437dc6
 
 	/// [Filter · ORDERS] Only open orders · Condition: O_ORDERSTATUS = 'O'
 	column IS_OPEN
 		dataType: boolean
 		formatString: """TRUE"";""TRUE"";""FALSE"""
 		sourceProviderType: bit
-		lineageTag: 625c8eac-d1cf-4469-940d-b69b01431a33
+		lineageTag: 0e086283-dc53-42a1-ba37-134fb18b5c9e
 		summarizeBy: none
 		sourceColumn: IS_OPEN
 		displayFolder: ORDERS
@@ -18,7 +18,7 @@ table SV_V2_ORDERS
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 49101e17-6053-4add-a12a-cd7f146dda80
+		lineageTag: 5790a93c-7504-4cdd-8c5a-dd75cc91069c
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -29,7 +29,7 @@ table SV_V2_ORDERS
 	column NATION_NAME
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: e1ad743e-ae2a-4dfc-9466-fcdad34beb41
+		lineageTag: dbaae26a-3387-4fc6-ace8-eb3b02bef08b
 		summarizeBy: none
 		sourceColumn: NATION_NAME
 		displayFolder: NATION
@@ -40,7 +40,7 @@ table SV_V2_ORDERS
 	column ORDER_PRIORITY
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: f18d1801-dff3-4fbe-ab94-916c965b195d
+		lineageTag: 67acdeb3-bad4-46bf-a8b6-f68936fa16eb
 		summarizeBy: none
 		sourceColumn: ORDER_PRIORITY
 		displayFolder: ORDERS
@@ -51,7 +51,7 @@ table SV_V2_ORDERS
 	column ORDER_STATUS
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 37309ed7-769b-4e02-8886-347fdefc6cc6
+		lineageTag: 4747866f-22ec-448f-a1c0-5aad6d7fcc3c
 		summarizeBy: none
 		sourceColumn: ORDER_STATUS
 		displayFolder: ORDERS
@@ -62,7 +62,7 @@ table SV_V2_ORDERS
 	column ORDER_YEAR
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 99299d6d-9667-4239-a6b4-6314a441d3ec
+		lineageTag: 4cb166f8-e786-4f8b-a04c-362f062e63d2
 		summarizeBy: none
 		sourceColumn: ORDER_YEAR
 		displayFolder: ORDERS
@@ -73,7 +73,7 @@ table SV_V2_ORDERS
 	column PRIORITY_OR_NULL
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 37d560a1-0009-416a-86ed-8a339188d77f
+		lineageTag: 37f236c8-882a-4a9f-a253-40fe8b90b688
 		summarizeBy: none
 		sourceColumn: PRIORITY_OR_NULL
 		displayFolder: ORDERS
@@ -84,7 +84,7 @@ table SV_V2_ORDERS
 	column REGION_NAME
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: ec3bc9b7-33f8-450c-bfe1-7313d5707389
+		lineageTag: c89bae4f-6ce5-4cd9-b2dc-8f8f1b563c20
 		summarizeBy: none
 		sourceColumn: REGION_NAME
 		displayFolder: REGION
@@ -95,7 +95,7 @@ table SV_V2_ORDERS
 	column CUSTOMER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: c81ba019-63c5-470e-a62a-a2fc95a04967
+		lineageTag: 1ddf9011-8858-4501-9112-8b4b0a96b6de
 		summarizeBy: none
 		sourceColumn: CUSTOMER_COUNT
 		displayFolder: CUSTOMER
@@ -106,7 +106,7 @@ table SV_V2_ORDERS
 	column ORDER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: ca93a935-ed27-497c-8993-834244f4ded7
+		lineageTag: 50198ffa-df2b-4593-814a-37166afd1fda
 		summarizeBy: none
 		sourceColumn: ORDER_COUNT
 		displayFolder: ORDERS
@@ -115,20 +115,22 @@ table SV_V2_ORDERS
 
 	/// [Metric · derived] Derived: revenue divided by customer count
 	column REVENUE_PER_CUSTOMER
-		dataType: decimal
+		dataType: double
 		sourceProviderType: double
-		lineageTag: 702181c8-78ea-46fd-8a73-39b6ba4c76da
-		summarizeBy: none
+		lineageTag: e102b7da-4de9-459c-9622-788dc0ce447e
+		summarizeBy: sum
 		sourceColumn: REVENUE_PER_CUSTOMER
 		displayFolder: Derived metrics
 
 		annotation SummarizationSetBy = Automatic
 
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
 	/// [Metric · ORDERS] Total order value in dollars · Synonyms: sales, revenue
 	column TOTAL_REVENUE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 6625cb22-e174-4852-99fa-5b831fd25e68
+		lineageTag: c60ec564-02fe-4f61-a2ae-35816c1932f7
 		summarizeBy: none
 		sourceColumn: TOTAL_REVENUE
 		displayFolder: ORDERS
@@ -140,7 +142,7 @@ table SV_V2_ORDERS
 		dataType: boolean
 		formatString: """TRUE"";""TRUE"";""FALSE"""
 		sourceProviderType: bit
-		lineageTag: b92111cd-13e5-46a9-ba26-19aca9fa68b0
+		lineageTag: 4b5ec735-97eb-4e04-8070-a6d137ab781f
 		summarizeBy: none
 		sourceColumn: HIGH_VALUE
 		displayFolder: ORDERS
@@ -151,7 +153,7 @@ table SV_V2_ORDERS
 	column ORDER_PRICE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 10823b3f-559a-4f39-97a1-8f391508b6b1
+		lineageTag: cc1de93e-8ce8-439d-9506-7de56e91847a
 		summarizeBy: none
 		sourceColumn: ORDER_PRICE
 		displayFolder: ORDERS
@@ -163,7 +165,7 @@ table SV_V2_ORDERS
 		dataType: boolean
 		formatString: """TRUE"";""TRUE"";""FALSE"""
 		sourceProviderType: bit
-		lineageTag: ce7339d5-af5e-400c-8382-64a139653cc5
+		lineageTag: 16bba133-047e-4d53-816d-8a48f5d050aa
 		summarizeBy: none
 		sourceColumn: URGENT_ONLY
 		displayFolder: ORDERS
@@ -171,16 +173,16 @@ table SV_V2_ORDERS
 		annotation SummarizationSetBy = Automatic
 
 	measure 'Sum CUSTOMER_COUNT (ORDERS)' = SUM('SV_V2_ORDERS'[CUSTOMER_COUNT])
-		lineageTag: f690cf1d-c200-4aee-82af-5f7507393e0b
+		lineageTag: 020044f6-2870-40ef-81d2-a61eba1e94eb
 
 	measure 'Sum ORDER_COUNT (ORDERS)' = SUM('SV_V2_ORDERS'[ORDER_COUNT])
-		lineageTag: 7afe228e-c455-469f-88c5-9845b85439e1
+		lineageTag: f228b0e3-cbbc-4ab0-8b35-b333fa003d0f
 
 	measure 'Sum REVENUE_PER_CUSTOMER (ORDERS)' = SUM('SV_V2_ORDERS'[REVENUE_PER_CUSTOMER])
-		lineageTag: d27b002b-62ca-46f1-b3e3-70564cbfb10e
+		lineageTag: 68f3837a-c94d-4008-a87b-ef395877f0d2
 
 	measure 'Sum TOTAL_REVENUE (ORDERS)' = SUM('SV_V2_ORDERS'[TOTAL_REVENUE])
-		lineageTag: fb886b67-27a1-4dac-affd-2fbde3d97674
+		lineageTag: 195c0659-ed82-4c6b-bf15-8507d0a00dcd
 
 	partition SV_V2_ORDERS = m
 		mode: directQuery

@@ -18,7 +18,12 @@ FROM-clause arguments (cfdd13e): every query gave the same result.
 | 24 measure filter | Pass | Pass | Not sent | pbisv doesn't translate `FILTER` over a measure to SQL. |
 | 26 semi-additive | AMERICA 1700 | 5500 (sum of all snapshots) | 1700 | XMLA ignores `NON ADDITIVE BY`. |
 | 27 many-to-many | AUTOMOBILE 150 | 1660 | 150 | XMLA fans the many-to-many join out instead of resolving it. |
-| 28 LOD | 14.9654 | 14.9654 | 14.965436 | The model column is Fixed decimal (`dataType: decimal`), which Power BI rounds to four places. The generator maps every NUMBER to Fixed decimal (`streamlit/utils/type_mappings.py`), whatever its scale. |
+| 28 LOD | 14.965436 | 14.9654 | 14.965436 | Within tolerance: XMLA returns four decimal places. Until 2026-12-18 the generator mapped every NUMBER to Fixed decimal, which rounded Desktop to 14.9654 too; a scale above 4 now maps to double. |
 | 30 aggregate over a fact | AFRICA avg 151,274.6875 (oracle 151,274.68745935) | 151,626.0496 | Not sent | XMLA averages over a different grain. The connector folds `AVERAGE` to `SUM`/`COUNT` and matches the oracle. pbisv doesn't translate an implicit `AVERAGE` next to a metric to SQL. |
 
 Results (JSON, HTML, JUnit) from the Desktop run are in `results/pbisv-desktop/` (not committed).
+
+Desktop leg timeouts: on the Parallels VM (x64 Desktop emulated on ARM) a Desktop query can take
+over 200 seconds, almost all of it in Desktop's engine; the Snowflake queries take under 2 seconds.
+pbisv stops a query after 300 seconds, so one query may report a timeout ERROR in a run (18 or 19
+on 2026-12-18). Re-run it alone: 19 gave F 139123, O 139661, P 7161 in 225 seconds, as the SQL leg.

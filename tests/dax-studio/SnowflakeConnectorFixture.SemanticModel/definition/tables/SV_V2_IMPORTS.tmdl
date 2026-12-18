@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: composable semantics (preview). Tables: ORDERS (PK O_ORDERKEY), CUSTOMER (PK C_CUSTKEY). Relationships: ORDERS → CUSTOMER. Imports: TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ACCOUNT_BASE
 table SV_V2_IMPORTS
-	lineageTag: 82998f2c-85ff-48ca-802f-a441117873cd
+	lineageTag: 7b618570-d174-4631-97fe-63c15f0e69b0
 
 	/// [Dimension · CUSTOMER] Market segment · Imported from TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ACCOUNT_BASE
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: ee5876ca-28f6-4c16-aace-a3342f01f824
+		lineageTag: 1afe2c72-0103-40aa-91d0-3c69f72b32b0
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -17,7 +17,7 @@ table SV_V2_IMPORTS
 	column ORDER_STATUS
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: ebfdd05b-bee4-4f20-9030-fa03074820e8
+		lineageTag: 13d7c4cd-4185-4f66-9b29-41d59c5a249d
 		summarizeBy: none
 		sourceColumn: ORDER_STATUS
 		displayFolder: ORDERS
@@ -28,7 +28,7 @@ table SV_V2_IMPORTS
 	column CUSTOMER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 927c145f-b2cc-483c-acd8-e30639bbde52
+		lineageTag: 9beda5fb-f522-4832-851e-9a9cc0e04b50
 		summarizeBy: none
 		sourceColumn: CUSTOMER_COUNT
 		displayFolder: CUSTOMER
@@ -39,7 +39,7 @@ table SV_V2_IMPORTS
 	column TOTAL_REVENUE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: c3e2ef22-4152-4824-9110-6f462248247b
+		lineageTag: d3b02a1e-7789-419b-8a46-5af863219734
 		summarizeBy: none
 		sourceColumn: TOTAL_REVENUE
 		displayFolder: ORDERS
@@ -50,7 +50,7 @@ table SV_V2_IMPORTS
 	column CUSTOMER_KEY
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 286b401c-6038-4b32-a533-b3701d2fba2c
+		lineageTag: a453a451-fd51-40bb-9a43-11ee1fdefee1
 		summarizeBy: none
 		sourceColumn: CUSTOMER_KEY
 		displayFolder: CUSTOMER
@@ -58,10 +58,10 @@ table SV_V2_IMPORTS
 		annotation SummarizationSetBy = Automatic
 
 	measure 'Sum CUSTOMER_COUNT (IMPORTS)' = SUM('SV_V2_IMPORTS'[CUSTOMER_COUNT])
-		lineageTag: f1af1efc-4edd-43f0-95fd-3049c7746adf
+		lineageTag: f43cf6f4-8d6c-4cca-b7d2-d8fc74e27e8a
 
 	measure 'Sum TOTAL_REVENUE (IMPORTS)' = SUM('SV_V2_IMPORTS'[TOTAL_REVENUE])
-		lineageTag: 41f7f6fb-8036-4541-ac2c-a0dd172c600a
+		lineageTag: d73ecd03-eecb-4d24-be2e-85b596b7212b
 
 	partition SV_V2_IMPORTS = m
 		mode: directQuery

@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: LOD metric (preview). Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER
 table SV_V2_LOD
-	lineageTag: e4d1966e-70b7-4834-8302-9d340b53ee64
+	lineageTag: 156ee7aa-d6e6-4394-bdef-93f7b6fcfa97
 
 	/// [Dimension · CUSTOMER] Customer key
 	column CUSTOMER_KEY
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 190e89a9-840d-4f99-ba29-358f4946a27f
+		lineageTag: caf78542-7d71-49c1-a150-460c9722c5eb
 		summarizeBy: none
 		sourceColumn: CUSTOMER_KEY
 		displayFolder: CUSTOMER
@@ -17,7 +17,7 @@ table SV_V2_LOD
 	column MARKET_SEGMENT
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: a455409d-e099-4ebc-9442-8cd1bf2f5ab4
+		lineageTag: d358f419-0a18-4bbb-aa83-4997cb652da5
 		summarizeBy: none
 		sourceColumn: MARKET_SEGMENT
 		displayFolder: CUSTOMER
@@ -26,20 +26,22 @@ table SV_V2_LOD
 
 	/// [Metric · derived] Derived LOD: orders per customer, averaged at the query grain
 	column AVG_ORDERS_PER_CUSTOMER
-		dataType: decimal
+		dataType: double
 		sourceProviderType: double
-		lineageTag: 9701f30a-ac80-4d5e-81b0-a231efcc6a0c
-		summarizeBy: none
+		lineageTag: 6cbc4cae-93df-48e1-b410-41a1f11275cc
+		summarizeBy: sum
 		sourceColumn: AVG_ORDERS_PER_CUSTOMER
 		displayFolder: Derived metrics
 
 		annotation SummarizationSetBy = Automatic
 
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
 	/// [Metric · ORDERS] Number of orders
 	column ORDER_COUNT
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 61e89a20-4872-4afc-b45f-1cdd48c393a0
+		lineageTag: 8c0c15e0-d40b-4366-9b1a-dc3d5cda88a8
 		summarizeBy: none
 		sourceColumn: ORDER_COUNT
 		displayFolder: ORDERS
@@ -50,7 +52,7 @@ table SV_V2_LOD
 	column ORDER_KEY
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 4671360c-b594-467c-b6e0-122156243403
+		lineageTag: 2c7297a7-2326-462f-9d3e-aee4afb30e38
 		summarizeBy: none
 		sourceColumn: ORDER_KEY
 		displayFolder: ORDERS
@@ -58,10 +60,10 @@ table SV_V2_LOD
 		annotation SummarizationSetBy = Automatic
 
 	measure 'Sum AVG_ORDERS_PER_CUSTOMER (LOD)' = SUM('SV_V2_LOD'[AVG_ORDERS_PER_CUSTOMER])
-		lineageTag: 8ef20c7c-4d17-4268-b375-25c166ccd5ee
+		lineageTag: 79e3c8d7-c118-4413-963d-1c0292f4a6c2
 
 	measure 'Sum ORDER_COUNT (LOD)' = SUM('SV_V2_LOD'[ORDER_COUNT])
-		lineageTag: 77ad9b52-3f74-4106-9e61-da9a0ac5d2c6
+		lineageTag: 9938606c-fd0c-4df1-a632-e4fec24295a4
 
 	partition SV_V2_LOD = m
 		mode: directQuery

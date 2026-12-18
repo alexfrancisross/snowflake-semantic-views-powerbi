@@ -42,6 +42,9 @@ All notable changes to the Snowflake Semantic Views Power BI Connector.
 
 ### Fixed
 
+- **Generated models rounded high-scale numbers**: the PBIT/TMDL generator mapped every
+  `NUMBER` to Fixed decimal, which keeps 4 decimal places, so `NUMBER(36,6)` showed
+  14.9654 instead of 14.965436. A scale above 4 now maps to double.
 - **COUNTROWS returned 0 for a NULL group**: it rendered as `COUNT("<dimension>")`, which
   skips NULLs, so the group where the counted dimension is NULL showed 0. It now renders
   as `COUNT(IFF("<dimension>" IS NULL, 0, 1))`.

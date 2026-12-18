@@ -1,12 +1,12 @@
 /// v3.4.0 fixture: semi-additive metric. Tables: BALANCES
 table SV_V2_SEMI_ADDITIVE
-	lineageTag: 122d62a5-c51c-4a43-9f2e-7e2a590cb94c
+	lineageTag: ba49cdd9-38bc-49f6-a334-f64a215e8523
 
 	/// [Dimension · BALANCES] Account
 	column ACCOUNT_ID_DIM
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 14a7fc4e-619b-4592-bd2e-b05962624578
+		lineageTag: 3855b7d8-7f08-4f28-b642-c2436a0354f8
 		summarizeBy: none
 		sourceColumn: ACCOUNT_ID_DIM
 		displayFolder: BALANCES
@@ -17,7 +17,7 @@ table SV_V2_SEMI_ADDITIVE
 	column REGION_NAME
 		dataType: string
 		sourceProviderType: nvarchar(max)
-		lineageTag: 472d1410-1602-481c-86ea-9866891c2ac6
+		lineageTag: 12477831-2cc3-401b-ba4d-552ecd0cceef
 		summarizeBy: none
 		sourceColumn: REGION_NAME
 		displayFolder: BALANCES
@@ -29,7 +29,7 @@ table SV_V2_SEMI_ADDITIVE
 		dataType: dateTime
 		formatString: Long Date
 		sourceProviderType: date
-		lineageTag: 8d472c1a-6110-4eb6-ad67-c346e3a84ba2
+		lineageTag: e03fd9a5-f1cc-423c-a28a-3d88a842d137
 		summarizeBy: none
 		sourceColumn: SNAPSHOT_MONTH
 		displayFolder: BALANCES
@@ -42,7 +42,7 @@ table SV_V2_SEMI_ADDITIVE
 	column CLOSING_BALANCE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 7b893b0d-2173-4022-9ec9-bb532dfb71dc
+		lineageTag: 41124837-0c2e-43fa-b0c9-f4d7001f5a7d
 		summarizeBy: none
 		sourceColumn: CLOSING_BALANCE
 		displayFolder: BALANCES
@@ -53,7 +53,7 @@ table SV_V2_SEMI_ADDITIVE
 	column SUMMED_BALANCE
 		dataType: decimal
 		sourceProviderType: double
-		lineageTag: 42106585-6262-4d32-a54f-34b4ad83332c
+		lineageTag: 3722a502-1fd2-4555-a763-a823f148ad13
 		summarizeBy: none
 		sourceColumn: SUMMED_BALANCE
 		displayFolder: BALANCES
@@ -61,10 +61,10 @@ table SV_V2_SEMI_ADDITIVE
 		annotation SummarizationSetBy = Automatic
 
 	measure 'Sum CLOSING_BALANCE (SEMI_ADDITIVE)' = SUM('SV_V2_SEMI_ADDITIVE'[CLOSING_BALANCE])
-		lineageTag: 57d6f1d7-ba72-486b-81a4-76108b0d181b
+		lineageTag: 49f46012-0ddf-4d4e-8694-c52949abda67
 
 	measure 'Sum SUMMED_BALANCE (SEMI_ADDITIVE)' = SUM('SV_V2_SEMI_ADDITIVE'[SUMMED_BALANCE])
-		lineageTag: b7837d99-37de-4431-a3e9-bd4db189ff91
+		lineageTag: d9b5dc43-9d7f-451a-bd1a-7ebba2c35b03
 
 	partition SV_V2_SEMI_ADDITIVE = m
 		mode: directQuery
