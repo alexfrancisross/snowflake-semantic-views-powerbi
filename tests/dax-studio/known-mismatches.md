@@ -6,7 +6,8 @@ checked against base-table SQL (`tests/integration/test_oracle.py`). A differenc
 A/C is therefore an XMLA endpoint gap, not a connector bug.
 
 Observed 2026-12-17: endpoint `XMLAENDPOINT` on the test account, Desktop 2.160 on the VM signed in
-as `PBI_SVC` (`PBI_SVC_ROLE`), pbisv truth = leg A.
+as `PBI_SVC` (`PBI_SVC_ROLE`), pbisv truth = leg A. Re-run 2026-12-18 on the build that passes variables as
+FROM-clause arguments (cfdd13e): every query gave the same result.
 
 | Query | A (Desktop) | B (XMLA) | C (SQL) | Cause |
 |---|---|---|---|---|
