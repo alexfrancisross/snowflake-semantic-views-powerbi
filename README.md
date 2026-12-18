@@ -89,7 +89,7 @@ root/
 
 - **DirectQuery Support** - Query Snowflake in real-time. No scheduled refreshes, no stale data.
 - **Full Semantic Views Support** - Works with DIMENSIONS, METRICS, and FACTS as defined in your semantic layer.
-- **Semantic Metadata** - Comments, synonyms and sample values from `DESCRIBE SEMANTIC VIEW` appear as field descriptions; named filters (`LABELS = (FILTER)`) work as boolean columns.
+- **Semantic Metadata** - Comments, synonyms and sample values from `DESCRIBE SEMANTIC VIEW` become field descriptions. Desktop doesn't keep a connector's descriptions when it loads a table, so they show in the Fields pane for models made with the PBIT generator. Named filters (`LABELS = (FILTER)`) work as boolean columns.
 - **Variables** - Set semantic view variables from Power Query or a slicer through the `(parameters)` navigator item.
 - **Multiple Authentication Methods** - OAuth, username/password, and key-pair authentication.
 - **Enterprise-Ready Installer** - MSI package for IT-managed deployments with silent install support.

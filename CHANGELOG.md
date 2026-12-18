@@ -10,6 +10,8 @@ All notable changes to the Snowflake Semantic Views Power BI Connector.
   next to the `SHOW` queries and attaches each column's comment, logical table,
   synonyms, sample values (`IS_ENUM` marks a complete list), non-additive
   dimensions, `USING` relationships and import source as its field description.
+  Desktop 2.160 doesn't copy these into the model when it loads a DirectQuery table,
+  so the Fields pane shows them only for models made with the PBIT generator.
   The table gets a summary of logical tables, primary keys, relationships, filters,
   variables and imports. DESCRIBE only enriches; if it fails, navigation and queries
   work as before. New optional `describeMetadata` argument (default `true`) turns it off.

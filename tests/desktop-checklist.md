@@ -17,11 +17,26 @@ run without Desktop. These checks need a person at Desktop. Put screenshots in
 
 ## Checks
 
-Status for 3.4.0 (2026-12-17): 3 done. The DAX diff (below) passed in Desktop, which covers the
-data behind 5 and 6. Checks 1, 2 and 4-8 in the UI, plus retaking the README screenshots
-`img/get-data-connector.png` and `img/navigator-data-preview.png`, are still open: they need
-clicks in Desktop. 2 and 7 already pass in PQTest (`SV-V2-VariablesFunctionItem`,
-`Neg-MissingRequiredVariable`).
+Status for 3.4.0 (2026-12-18, Desktop driven from the Mac):
+
+- 1: the new icon shows in Get Data (`img/get-data-connector.png`). Data source settings and
+  Add/Remove Programs not checked.
+- 2: pass; the Navigator lists both `(parameters)` items (`img/navigator-data-preview.png`).
+- 3: pass. The `SV_V2_ORDERS` preview failed with Snowflake internal error 000603 until the
+  preview probe stopped selecting named filters (8c25e3d); it loads now.
+- 4: **fails by Desktop design**. A table loaded through Get Data has no column descriptions in
+  the model (`INFO.VIEW.COLUMNS()`), so there is no tooltip. The same table from the generated
+  TMDL/PBIT has them all. README and CHANGELOG say so.
+- 5: covered by DAX query 18 (named filter as a slicer), which matches the oracle in Desktop.
+- 6: partly. `Table = {100000, 300000, 450000}` bound to `MinPrice` (the column must be Decimal
+  number; Whole number silently drops the binding). A DAX query with `TREATAS({450000},
+  'Table'[Value])` still sent `MIN_PRICE => 300000`, so the slicer itself is still to check by
+  hand (expect PREMIUM 328 / 153,608,070.08 at 450000). `ORDER_PRICE` (a fact) next to
+  `PRICE_TIER` loads and matches TOTAL_REVENUE.
+- 7: covered by PQTest `Neg-MissingRequiredVariable`.
+- 8: partly. The generated PBIT for `SV_V2_ORDERS` has descriptions on every column, display
+  folders by logical table and "sales" in the linguistic schema. Opening it in Desktop is still
+  to do.
 
 | # | Check | Pass when |
 |---|---|---|

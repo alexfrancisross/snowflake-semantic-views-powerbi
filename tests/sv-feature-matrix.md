@@ -107,9 +107,15 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
 - `'a\%b' LIKE ... ESCAPE '\\'`: Snowflake string literals treat backslash as an escape, so the
   connector's LIKE escaping only works when `FormatSqlValue` doubles backslashes (fixed in 3.4.0).
 
-## Still to answer on the VM (Power BI Desktop 2.160)
+## Answered on the VM (Power BI Desktop 2.160, 2026-12-18)
 
 - Does Desktop show `Documentation.FieldDescription` from a custom connector's DirectQuery table
-  type in the Fields pane?
-- Does a navigation item whose `Data` is a function bind to a dynamic M parameter in DirectQuery?
-- Does the Navigator preview still error on `SV_SUPPLY_CHAIN` / `SV_LINEITEM_DETAIL`?
+  type in the Fields pane? **No.** `SV_V2_ORDERS` loaded through Get Data has no column
+  descriptions in the model (`INFO.VIEW.COLUMNS()`), while the same table from the generated
+  TMDL has all of them. Descriptions reach the Fields pane through the PBIT generator only.
+- Does a navigation item whose `Data` is a function work with an M parameter in DirectQuery?
+  **Yes**: the fixture's `SV_V2_VARIABLES_PARAM` passes the `MinPrice` parameter and gives the
+  oracle's totals (DAX query 22). Binding the parameter to a slicer is checklist item 6.
+- Does the Navigator preview still error on `SV_SUPPLY_CHAIN` / `SV_LINEITEM_DETAIL`? **No**
+  (checklist item 3). The `SV_V2_ORDERS` preview failed with an internal error (000603) until the
+  preview probe stopped selecting named filters without `GROUP BY` (8c25e3d).
