@@ -63,8 +63,6 @@ if ($Only) {
 # Queries left out of the run, as "<category>/<name>" => reason. A category with skipped
 # queries is compared from a scratch copy without them, since PQTest takes a whole folder.
 $SkippedQueries = @{
-    "02-metadata/Nav-SemanticViews-List.query.pq" = "SV_REGIONAL_SALES was recreated outside the repo fixtures (2026-12-18) with a filter and variables, which adds a (parameters) item"
-    "02-metadata/SV-RegionalSales-Schema.query.pq" = "SV_REGIONAL_SALES was recreated outside the repo fixtures (2026-12-18); its columns now type as any"
 }
 
 $overallFailures = @()

@@ -1609,8 +1609,12 @@ SnowflakeSemanticViewsSession = (
                             (values) => GetTableData(context, database, schema, viewName, true,
                                 values, Record.Field(variablesByView, viewName)))
                     ]),
+                // Combining with the untyped function items widens every column to any, so the
+                // navigation table's own type is put back (Table.FromRecords only takes nullable types)
                 tablesWithParameters = if List.IsEmpty(parameterItems) then tablesNav
-                    else Table.Sort(Table.Combine({tablesNav, Table.FromRecords(parameterItems, null, MissingField.UseNull)}), {"name"}),
+                    else Value.ReplaceType(Table.Sort(Table.Combine({tablesNav,
+                        Table.FromRecords(parameterItems, Table.ColumnNames(tablesNav), MissingField.UseNull)}), {"name"}),
+                        Value.Type(tablesNav)),
 
                 navTable = Table.ToNavigationTable(
                     tablesWithParameters,
