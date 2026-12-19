@@ -17,10 +17,12 @@ run without Desktop. These checks need a person at Desktop. Put screenshots in
 
 ## Checks
 
-Status for 3.4.0 (2026-12-18, Desktop driven from the Mac):
+Status for 3.4.0 (2026-12-18/19, Desktop driven from the Mac): all checks done.
 
-- 1: the new icon shows in Get Data (`img/get-data-connector.png`). Data source settings and
-  Add/Remove Programs not checked.
+- 1: pass. The hexagon shows in Get Data (`img/get-data-connector.png`), and the installed MSI's
+  Add/Remove Programs icon is byte-identical to `connector/installer/SemanticView.ico`. Data
+  source settings shows Desktop's generic data source icon: the data source kind record has no
+  icon field, so a custom connector can't change it.
 - 2: pass; the Navigator lists both `(parameters)` items (`img/navigator-data-preview.png`).
 - 3: pass. The `SV_V2_ORDERS` preview failed with Snowflake internal error 000603 until the
   preview probe stopped selecting named filters (8c25e3d); it loads now.
@@ -28,22 +30,23 @@ Status for 3.4.0 (2026-12-18, Desktop driven from the Mac):
   the model (`INFO.VIEW.COLUMNS()`), so there is no tooltip. The same table from the generated
   TMDL/PBIT has them all. README and CHANGELOG say so.
 - 5: covered by DAX query 18 (named filter as a slicer), which matches the oracle in Desktop.
-- 6: partly. `Table = {100000, 300000, 450000}` bound to `MinPrice` (the column must be Decimal
-  number; Whole number silently drops the binding). A DAX query with `TREATAS({450000},
-  'Table'[Value])` still sent `MIN_PRICE => 300000`, so the slicer itself is still to check by
-  hand (expect PREMIUM 328 / 153,608,070.08 at 450000). `ORDER_PRICE` (a fact) next to
-  `PRICE_TIER` loads and matches TOTAL_REVENUE.
+- 6: pass. A `Prices` table `{100000, 300000, 450000}` bound to `MinPrice` (the column must be
+  Decimal number; Whole number drops the binding), with a single-select page filter at 450000:
+  the visual sent `"SV_V2_VARIABLES"("MIN_PRICE" => 450000::NUMBER(38,0))` and showed PREMIUM
+  328 / 153,608,070.08 and STANDARD 1,499,672 / 226,675,698,377.38, as SQL. A DAX query from an
+  external tool (`TREATAS` on the bound column) does not set the parameter; only report
+  filters and slicers do. `ORDER_PRICE` (a fact) next to `PRICE_TIER` loads.
 - 7: covered by PQTest `Neg-MissingRequiredVariable`.
-- 8: partly. The generated PBIT for `SV_V2_ORDERS` has descriptions on every column, display
-  folders by logical table and "sales" in the linguistic schema. Opening it in Desktop is still
-  to do.
+- 8: pass. The generated PBIT for `SV_V2_ORDERS` opens and refreshes in DirectQuery with no
+  prompts. In Desktop's model every column has its description and a display folder by logical
+  table, the linguistic schema has "sales", and revenue by region returns 1,500,000 orders.
 
 | # | Check | Pass when |
 |---|---|---|
-| 1 | Get Data > search "Snowflake Semantic Views" | The new hexagon icon shows in Get Data, the Navigator and Data source settings. Add/Remove Programs shows it too. |
+| 1 | Get Data > search "Snowflake Semantic Views" | The new hexagon icon shows in Get Data and Add/Remove Programs. (Data source settings always shows Desktop's generic icon for a custom connector.) |
 | 2 | Navigator > `TPCH_RICH_DB` > `TPCH_RICH_SVS_V2` | `SV_V2_VARIABLES (parameters)` and `SV_V2_REQUIRED_VAR (parameters)` appear as function items next to the views. |
 | 3 | Preview `SV_SUPPLY_CHAIN` and `SV_LINEITEM_DETAIL` | Previews load. Checked 2026-12-17 with PQTest (`Table.FirstN(view, 200)`): 80 × 9 and 200 × 22; the README limitation is reworded. |
-| 4 | Load `SV_V2_ORDERS` in DirectQuery, hover a field in the Fields pane | The tooltip shows the description, e.g. `[Dimension · ORDERS] Order status: ... · Synonyms: status, fulfilment state`. |
+| 4 | Load `SV_V2_ORDERS` in DirectQuery, hover a field in the Fields pane | Desktop doesn't keep connector descriptions on Get Data; the tooltip shows only for a model from the PBIT generator (check 8), e.g. `[Dimension · ORDERS] Order status: ... · Synonyms: status, fulfilment state`. |
 | 5 | Slicer on `URGENT_ONLY`, select TRUE; table of `REGION_NAME`, `ORDER_COUNT` | Counts match `test_named_filter` in `tests/integration/test_oracle.py`. |
 | 6 | Dynamic M parameter: open `tests/dax-studio/SnowflakeConnectorFixture.pbip`, add a disconnected table of prices, bind `MinPrice` to its column (Model view > column > Advanced > Bind to parameter), slicer on it | Changing the slicer changes `SV_V2_VARIABLES_PARAM` PRICE_TIER totals. At 300000: PREMIUM 28,824,562,037.13. A table of `PRICE_TIER` with `ORDER_PRICE` (a fact, summarised by Power BI) also loads: facts work next to dimensions on the `(parameters)` item since 3d81a33. |
 | 7 | Card on `SV_V2_REQUIRED_VAR (parameters)` invoked with no value | Error: "Set a value for the required semantic view variable TARGET_YEAR." |

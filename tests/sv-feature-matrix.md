@@ -115,7 +115,9 @@ no rows for member-level tags either) and **materializations** (only `MAX_STALEN
   TMDL has all of them. Descriptions reach the Fields pane through the PBIT generator only.
 - Does a navigation item whose `Data` is a function work with an M parameter in DirectQuery?
   **Yes**: the fixture's `SV_V2_VARIABLES_PARAM` passes the `MinPrice` parameter and gives the
-  oracle's totals (DAX query 22). Binding the parameter to a slicer is checklist item 6.
+  oracle's totals (DAX query 22). Bound to a Decimal number column, a report filter at 450000
+  sends `MIN_PRICE => 450000` (checklist item 6). DAX queries from external tools don't set a
+  bound parameter, so pbisv can only test the parameter's default.
 - Does the Navigator preview still error on `SV_SUPPLY_CHAIN` / `SV_LINEITEM_DETAIL`? **No**
   (checklist item 3). The `SV_V2_ORDERS` preview failed with an internal error (000603) until the
   preview probe stopped selecting named filters without `GROUP BY` (8c25e3d).
