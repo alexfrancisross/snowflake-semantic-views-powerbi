@@ -86,8 +86,24 @@ def snowflake_to_pbi_type(snowflake_type: str) -> str:
     # Normalize: uppercase and remove precision/scale info
     # e.g., "NUMBER(10,2)" -> "NUMBER", "VARCHAR(100)" -> "VARCHAR"
     base_type = snowflake_type.upper().split("(")[0].strip()
+    pbi_type = SNOWFLAKE_TO_PBI_TYPE.get(base_type, DEFAULT_PBI_TYPE)
 
-    return SNOWFLAKE_TO_PBI_TYPE.get(base_type, DEFAULT_PBI_TYPE)
+    # Fixed decimal keeps 4 decimal places, so a wider scale (e.g. NUMBER(36,6)) would be rounded
+    if pbi_type == "decimal" and decimal_scale(snowflake_type) > FIXED_DECIMAL_SCALE:
+        return "double"
+    return pbi_type
+
+
+FIXED_DECIMAL_SCALE = 4
+
+
+def decimal_scale(snowflake_type: str) -> int:
+    """The scale of a "NUMBER(p,s)" type, 0 when it has none."""
+    args = snowflake_type.partition("(")[2].rstrip(") ").split(",")
+    try:
+        return int(args[1]) if len(args) > 1 else 0
+    except ValueError:
+        return 0
 
 
 def get_pbi_format_string(snowflake_type: str) -> str | None:

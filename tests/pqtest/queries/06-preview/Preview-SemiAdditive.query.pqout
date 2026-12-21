@@ -1,0 +1,1 @@
+[ Rows = {[ REGION_NAME = "AMERICA", Value = 1700 ] , [ REGION_NAME = "EUROPE", Value = 2300 ] } , Description = "[Metric · BALANCES] Latest snapshot balance (not summed over time) · Not additive over: SNAPSHOT_MONTH" ] 

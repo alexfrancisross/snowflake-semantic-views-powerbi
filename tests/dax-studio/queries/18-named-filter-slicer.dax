@@ -1,0 +1,9 @@
+// Named filter URGENT_ONLY used as a slicer (boolean column = TRUE). Folds to
+// WHERE "URGENT_ONLY" = TRUE. Oracle: urgent order counts per region (tests/integration/test_oracle.py)
+EVALUATE
+SUMMARIZECOLUMNS(
+    SV_V2_ORDERS[REGION_NAME],
+    TREATAS({TRUE()}, SV_V2_ORDERS[URGENT_ONLY]),
+    "Orders", [Sum ORDER_COUNT (ORDERS)]
+)
+ORDER BY SV_V2_ORDERS[REGION_NAME]

@@ -1,0 +1,219 @@
+[
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "v3.4.0 fixture: semi-additive metric"
+ },
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "EXECUTE_AS",
+  "property_value": "OWNER"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "BALANCES",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "BALANCES",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES_V2"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "BALANCES",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "ACCOUNT_BALANCE"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ACCOUNT_ID_DIM",
+  "parent_entity": "BALANCES",
+  "property": "TABLE",
+  "property_value": "BALANCES"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ACCOUNT_ID_DIM",
+  "parent_entity": "BALANCES",
+  "property": "EXPRESSION",
+  "property_value": "ACCOUNT_ID"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ACCOUNT_ID_DIM",
+  "parent_entity": "BALANCES",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(38,0)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ACCOUNT_ID_DIM",
+  "parent_entity": "BALANCES",
+  "property": "COMMENT",
+  "property_value": "Account"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ACCOUNT_ID_DIM",
+  "parent_entity": "BALANCES",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CLOSING_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "TABLE",
+  "property_value": "BALANCES"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CLOSING_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "EXPRESSION",
+  "property_value": "SUM(BALANCE)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CLOSING_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(24,2)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CLOSING_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "COMMENT",
+  "property_value": "Latest snapshot balance (not summed over time)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CLOSING_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CLOSING_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "NON_ADDITIVE_DIMENSIONS",
+  "property_value": "[{\"table\":\"BALANCES\",\"dimension\":\"SNAPSHOT_MONTH\",\"order\":\"ASCENDING\",\"null_order\":\"LAST\"}]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "BALANCES",
+  "property": "TABLE",
+  "property_value": "BALANCES"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "BALANCES",
+  "property": "EXPRESSION",
+  "property_value": "REGION_NAME"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "BALANCES",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(16777216)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "BALANCES",
+  "property": "COMMENT",
+  "property_value": "Region"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "BALANCES",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "SNAPSHOT_MONTH",
+  "parent_entity": "BALANCES",
+  "property": "TABLE",
+  "property_value": "BALANCES"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "SNAPSHOT_MONTH",
+  "parent_entity": "BALANCES",
+  "property": "EXPRESSION",
+  "property_value": "SNAPSHOT_DATE"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "SNAPSHOT_MONTH",
+  "parent_entity": "BALANCES",
+  "property": "DATA_TYPE",
+  "property_value": "DATE"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "SNAPSHOT_MONTH",
+  "parent_entity": "BALANCES",
+  "property": "COMMENT",
+  "property_value": "Snapshot date"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "SNAPSHOT_MONTH",
+  "parent_entity": "BALANCES",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "SUMMED_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "TABLE",
+  "property_value": "BALANCES"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "SUMMED_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "EXPRESSION",
+  "property_value": "SUM(BALANCE)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "SUMMED_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(24,2)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "SUMMED_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "COMMENT",
+  "property_value": "Naive sum over all snapshots"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "SUMMED_BALANCE",
+  "parent_entity": "BALANCES",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ }
+]

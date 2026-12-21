@@ -1,0 +1,877 @@
+[
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "v3.4.0 fixture: synonyms, comments, named filters, sample values, tags, private fact, derived metric"
+ },
+ {
+  "object_kind": null,
+  "object_name": null,
+  "parent_entity": null,
+  "property": "EXECUTE_AS",
+  "property_value": "OWNER"
+ },
+ {
+  "object_kind": "DERIVED_METRIC",
+  "object_name": "REVENUE_PER_CUSTOMER",
+  "parent_entity": null,
+  "property": "EXPRESSION",
+  "property_value": "ORDERS.TOTAL_REVENUE / NULLIF(CUSTOMER.CUSTOMER_COUNT, 0)"
+ },
+ {
+  "object_kind": "DERIVED_METRIC",
+  "object_name": "REVENUE_PER_CUSTOMER",
+  "parent_entity": null,
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(30,8)"
+ },
+ {
+  "object_kind": "DERIVED_METRIC",
+  "object_name": "REVENUE_PER_CUSTOMER",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Derived: revenue divided by customer count"
+ },
+ {
+  "object_kind": "DERIVED_METRIC",
+  "object_name": "REVENUE_PER_CUSTOMER",
+  "parent_entity": null,
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "SYNONYMS",
+  "property_value": "[\"clients\"]"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"C_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "CUSTOMER",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Customer master data"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "CUSTOMER_NATION",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "CUSTOMER_NATION",
+  "parent_entity": "CUSTOMER",
+  "property": "REF_TABLE",
+  "property_value": "NATION"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "CUSTOMER_NATION",
+  "parent_entity": "CUSTOMER",
+  "property": "FOREIGN_KEY",
+  "property_value": "[\"C_NATIONKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "CUSTOMER_NATION",
+  "parent_entity": "CUSTOMER",
+  "property": "REF_KEY",
+  "property_value": "[\"N_NATIONKEY\"]"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "COUNT(C_CUSTKEY)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(18,0)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "Number of customers"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "CUSTOMER_COUNT",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "EXPRESSION",
+  "property_value": "C_MKTSEGMENT"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(10)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "SYNONYMS",
+  "property_value": "[\"segment\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "COMMENT",
+  "property_value": "Market segment"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "MARKET_SEGMENT",
+  "parent_entity": "CUSTOMER",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "NATION",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "NATION",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "NATION",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "NATION"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "NATION",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"N_NATIONKEY\"]"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "NATION",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Nations"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "NATION_REGION",
+  "parent_entity": "NATION",
+  "property": "TABLE",
+  "property_value": "NATION"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "NATION_REGION",
+  "parent_entity": "NATION",
+  "property": "REF_TABLE",
+  "property_value": "REGION"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "NATION_REGION",
+  "parent_entity": "NATION",
+  "property": "FOREIGN_KEY",
+  "property_value": "[\"N_REGIONKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "NATION_REGION",
+  "parent_entity": "NATION",
+  "property": "REF_KEY",
+  "property_value": "[\"R_REGIONKEY\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "NATION_NAME",
+  "parent_entity": "NATION",
+  "property": "TABLE",
+  "property_value": "NATION"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "NATION_NAME",
+  "parent_entity": "NATION",
+  "property": "EXPRESSION",
+  "property_value": "N_NAME"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "NATION_NAME",
+  "parent_entity": "NATION",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(25)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "NATION_NAME",
+  "parent_entity": "NATION",
+  "property": "SYNONYMS",
+  "property_value": "[\"country\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "NATION_NAME",
+  "parent_entity": "NATION",
+  "property": "COMMENT",
+  "property_value": "Nation name"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "NATION_NAME",
+  "parent_entity": "NATION",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "SYNONYMS",
+  "property_value": "[\"sales orders\",\"purchases\"]"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"O_ORDERKEY\"]"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "ORDERS",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Order headers"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "REF_TABLE",
+  "property_value": "CUSTOMER"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "FOREIGN_KEY",
+  "property_value": "[\"O_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "RELATIONSHIP",
+  "object_name": "ORDER_CUSTOMER",
+  "parent_entity": "ORDERS",
+  "property": "REF_KEY",
+  "property_value": "[\"C_CUSTKEY\"]"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "HIGH_VALUE",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "HIGH_VALUE",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_TOTALPRICE > 300000"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "HIGH_VALUE",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "BOOLEAN"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "HIGH_VALUE",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Orders over 300,000"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "HIGH_VALUE",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "HIGH_VALUE",
+  "parent_entity": "ORDERS",
+  "property": "LABELS",
+  "property_value": "[\"filter\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_OPEN",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_OPEN",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_ORDERSTATUS = 'O'"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_OPEN",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "BOOLEAN"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_OPEN",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Only open orders"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_OPEN",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "IS_OPEN",
+  "parent_entity": "ORDERS",
+  "property": "LABELS",
+  "property_value": "[\"filter\"]"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "COUNT(ORDERS.ORDER_KEY_FACT)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(18,0)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "SYNONYMS",
+  "property_value": "[\"number of orders\"]"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Number of orders"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "ORDER_COUNT",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY_FACT",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY_FACT",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_ORDERKEY"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY_FACT",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(38,0)"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY_FACT",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Private: order key used by metrics"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_KEY_FACT",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PRIVATE"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_PRICE",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_PRICE",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_TOTALPRICE"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_PRICE",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(12,2)"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_PRICE",
+  "parent_entity": "ORDERS",
+  "property": "SYNONYMS",
+  "property_value": "[\"order value\"]"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_PRICE",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Order total price"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "ORDER_PRICE",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_PRIORITY",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_PRIORITY",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_ORDERPRIORITY"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_PRIORITY",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(15)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_PRIORITY",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Order priority (1-URGENT to 5-LOW)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_PRIORITY",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_ORDERSTATUS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(1)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "SYNONYMS",
+  "property_value": "[\"status\",\"fulfilment state\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Order status: F=Fulfilled, O=Open, P=Pending"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_STATUS",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_YEAR",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_YEAR",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "YEAR(O_ORDERDATE)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_YEAR",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(4,0)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_YEAR",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Year the order was placed"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "ORDER_YEAR",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRIORITY_OR_NULL",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRIORITY_OR_NULL",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "NULLIF(O_ORDERPRIORITY, '5-LOW')"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRIORITY_OR_NULL",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(15)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRIORITY_OR_NULL",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Order priority, NULL for 5-LOW (a dimension with a NULL group)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "PRIORITY_OR_NULL",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "SUM(O_TOTALPRICE)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "NUMBER(24,2)"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "SYNONYMS",
+  "property_value": "[\"sales\",\"revenue\"]"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Total order value in dollars"
+ },
+ {
+  "object_kind": "METRIC",
+  "object_name": "TOTAL_REVENUE",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "URGENT_ONLY",
+  "parent_entity": "ORDERS",
+  "property": "TABLE",
+  "property_value": "ORDERS"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "URGENT_ONLY",
+  "parent_entity": "ORDERS",
+  "property": "EXPRESSION",
+  "property_value": "O_ORDERPRIORITY = '1-URGENT'"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "URGENT_ONLY",
+  "parent_entity": "ORDERS",
+  "property": "DATA_TYPE",
+  "property_value": "BOOLEAN"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "URGENT_ONLY",
+  "parent_entity": "ORDERS",
+  "property": "COMMENT",
+  "property_value": "Only urgent orders"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "URGENT_ONLY",
+  "parent_entity": "ORDERS",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ },
+ {
+  "object_kind": "FACT",
+  "object_name": "URGENT_ONLY",
+  "parent_entity": "ORDERS",
+  "property": "LABELS",
+  "property_value": "[\"filter\"]"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "REGION",
+  "parent_entity": null,
+  "property": "BASE_TABLE_DATABASE_NAME",
+  "property_value": "TPCH_RICH_DB"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "REGION",
+  "parent_entity": null,
+  "property": "BASE_TABLE_SCHEMA_NAME",
+  "property_value": "TPCH_RICH_TABLES"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "REGION",
+  "parent_entity": null,
+  "property": "BASE_TABLE_NAME",
+  "property_value": "REGION"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "REGION",
+  "parent_entity": null,
+  "property": "PRIMARY_KEY",
+  "property_value": "[\"R_REGIONKEY\"]"
+ },
+ {
+  "object_kind": "TABLE",
+  "object_name": "REGION",
+  "parent_entity": null,
+  "property": "COMMENT",
+  "property_value": "Regions"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "REGION",
+  "property": "TABLE",
+  "property_value": "REGION"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "REGION",
+  "property": "EXPRESSION",
+  "property_value": "R_NAME"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "REGION",
+  "property": "DATA_TYPE",
+  "property_value": "VARCHAR(25)"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "REGION",
+  "property": "SYNONYMS",
+  "property_value": "[\"geo\",\"territory\"]"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "REGION",
+  "property": "COMMENT",
+  "property_value": "Region name"
+ },
+ {
+  "object_kind": "DIMENSION",
+  "object_name": "REGION_NAME",
+  "parent_entity": "REGION",
+  "property": "ACCESS_MODIFIER",
+  "property_value": "PUBLIC"
+ }
+]

@@ -1,0 +1,1 @@
+#table( type table [IS_FOCUS_SEGMENT = logical, Orders = number] , {{false, 1201020} , {true, 298980} } ) 

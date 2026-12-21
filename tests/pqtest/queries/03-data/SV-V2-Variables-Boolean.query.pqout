@@ -1,0 +1,1 @@
+#table( type table [MARKET_SEGMENT = text, Orders = number] , {{"AUTOMOBILE", 152717} , {"BUILDING", 155320} , {"FURNITURE", 153138} , {"HOUSEHOLD", 153381} , {"MACHINERY", 153400} } ) 

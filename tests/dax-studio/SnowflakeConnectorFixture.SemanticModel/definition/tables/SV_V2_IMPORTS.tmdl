@@ -1,0 +1,86 @@
+/// v3.4.0 fixture: composable semantics (preview). Tables: ORDERS (PK O_ORDERKEY), CUSTOMER (PK C_CUSTKEY). Relationships: ORDERS → CUSTOMER. Imports: TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ACCOUNT_BASE
+table SV_V2_IMPORTS
+	lineageTag: 7b618570-d174-4631-97fe-63c15f0e69b0
+
+	/// [Dimension · CUSTOMER] Market segment · Imported from TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ACCOUNT_BASE
+	column MARKET_SEGMENT
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 1afe2c72-0103-40aa-91d0-3c69f72b32b0
+		summarizeBy: none
+		sourceColumn: MARKET_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · ORDERS] Order status
+	column ORDER_STATUS
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 13d7c4cd-4185-4f66-9b29-41d59c5a249d
+		summarizeBy: none
+		sourceColumn: ORDER_STATUS
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · CUSTOMER] Number of customers · Imported from TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ACCOUNT_BASE
+	column CUSTOMER_COUNT
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 9beda5fb-f522-4832-851e-9a9cc0e04b50
+		summarizeBy: none
+		sourceColumn: CUSTOMER_COUNT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · ORDERS] Total order value
+	column TOTAL_REVENUE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: d3b02a1e-7789-419b-8a46-5af863219734
+		summarizeBy: none
+		sourceColumn: TOTAL_REVENUE
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Fact · CUSTOMER] Customer key (exposed for importing views) · Imported from TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_ACCOUNT_BASE
+	column CUSTOMER_KEY
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: a453a451-fd51-40bb-9a43-11ee1fdefee1
+		summarizeBy: none
+		sourceColumn: CUSTOMER_KEY
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	measure 'Sum CUSTOMER_COUNT (IMPORTS)' = SUM('SV_V2_IMPORTS'[CUSTOMER_COUNT])
+		lineageTag: f43cf6f4-8d6c-4cca-b7d2-d8fc74e27e8a
+
+	measure 'Sum TOTAL_REVENUE (IMPORTS)' = SUM('SV_V2_IMPORTS'[TOTAL_REVENUE])
+		lineageTag: d73ecd03-eecb-4d24-be2e-85b596b7212b
+
+	partition SV_V2_IMPORTS = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    DbRows = Table.SelectRows(Source, each [name] = "TPCH_RICH_DB"),
+				    TPCH_RICH_DB_DB = if Table.IsEmpty(DbRows)
+				        then error Error.Record("DataSource.Error", "Database 'TPCH_RICH_DB' not found - it may have been dropped or renamed, or your role may not have access")
+				        else DbRows{0}[Data],
+				    SchemaRows = Table.SelectRows(TPCH_RICH_DB_DB, each [name] = "TPCH_RICH_SVS_V2"),
+				    TPCH_RICH_SVS_V2_Schema = if Table.IsEmpty(SchemaRows)
+				        then error Error.Record("DataSource.Error", "Schema 'TPCH_RICH_DB.TPCH_RICH_SVS_V2' not found - it may have been dropped or renamed, or your role may not have access")
+				        else SchemaRows{0}[Data],
+				    ViewRows = Table.SelectRows(TPCH_RICH_SVS_V2_Schema, each [name] = "SV_V2_IMPORTS"),
+				    SV_V2_IMPORTS1 = if Table.IsEmpty(ViewRows)
+				        then error Error.Record("DataSource.Error", "Semantic view 'TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_IMPORTS' not found - it may have been dropped or renamed, or your role may not have access")
+				        else ViewRows{0}[Data]
+				in
+				    SV_V2_IMPORTS1
+
+	annotation PBI_ResultType = Table

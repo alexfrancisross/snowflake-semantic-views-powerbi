@@ -1,0 +1,8 @@
+// An aggregate over a fact (AVERAGE of ORDER_PRICE) next to a metric: folds as AVG("ORDER_PRICE")
+EVALUATE
+SUMMARIZECOLUMNS(
+    SV_V2_ORDERS[REGION_NAME],
+    "Avg price", AVERAGE(SV_V2_ORDERS[ORDER_PRICE]),
+    "Revenue", [Sum TOTAL_REVENUE (ORDERS)]
+)
+ORDER BY SV_V2_ORDERS[REGION_NAME]

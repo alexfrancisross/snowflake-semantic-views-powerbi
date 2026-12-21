@@ -1,0 +1,88 @@
+/// v3.4.0 fixture: LOD metric (preview). Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER
+table SV_V2_LOD
+	lineageTag: 156ee7aa-d6e6-4394-bdef-93f7b6fcfa97
+
+	/// [Dimension · CUSTOMER] Customer key
+	column CUSTOMER_KEY
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: caf78542-7d71-49c1-a150-460c9722c5eb
+		summarizeBy: none
+		sourceColumn: CUSTOMER_KEY
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · CUSTOMER] Market segment
+	column MARKET_SEGMENT
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: d358f419-0a18-4bbb-aa83-4997cb652da5
+		summarizeBy: none
+		sourceColumn: MARKET_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · derived] Derived LOD: orders per customer, averaged at the query grain
+	column AVG_ORDERS_PER_CUSTOMER
+		dataType: double
+		sourceProviderType: double
+		lineageTag: 6cbc4cae-93df-48e1-b410-41a1f11275cc
+		summarizeBy: sum
+		sourceColumn: AVG_ORDERS_PER_CUSTOMER
+		displayFolder: Derived metrics
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	/// [Metric · ORDERS] Number of orders
+	column ORDER_COUNT
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 8c0c15e0-d40b-4366-9b1a-dc3d5cda88a8
+		summarizeBy: none
+		sourceColumn: ORDER_COUNT
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Fact · ORDERS] Order key
+	column ORDER_KEY
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 2c7297a7-2326-462f-9d3e-aee4afb30e38
+		summarizeBy: none
+		sourceColumn: ORDER_KEY
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	measure 'Sum AVG_ORDERS_PER_CUSTOMER (LOD)' = SUM('SV_V2_LOD'[AVG_ORDERS_PER_CUSTOMER])
+		lineageTag: 79e3c8d7-c118-4413-963d-1c0292f4a6c2
+
+	measure 'Sum ORDER_COUNT (LOD)' = SUM('SV_V2_LOD'[ORDER_COUNT])
+		lineageTag: 9938606c-fd0c-4df1-a632-e4fec24295a4
+
+	partition SV_V2_LOD = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    DbRows = Table.SelectRows(Source, each [name] = "TPCH_RICH_DB"),
+				    TPCH_RICH_DB_DB = if Table.IsEmpty(DbRows)
+				        then error Error.Record("DataSource.Error", "Database 'TPCH_RICH_DB' not found - it may have been dropped or renamed, or your role may not have access")
+				        else DbRows{0}[Data],
+				    SchemaRows = Table.SelectRows(TPCH_RICH_DB_DB, each [name] = "TPCH_RICH_SVS_V2"),
+				    TPCH_RICH_SVS_V2_Schema = if Table.IsEmpty(SchemaRows)
+				        then error Error.Record("DataSource.Error", "Schema 'TPCH_RICH_DB.TPCH_RICH_SVS_V2' not found - it may have been dropped or renamed, or your role may not have access")
+				        else SchemaRows{0}[Data],
+				    ViewRows = Table.SelectRows(TPCH_RICH_SVS_V2_Schema, each [name] = "SV_V2_LOD"),
+				    SV_V2_LOD1 = if Table.IsEmpty(ViewRows)
+				        then error Error.Record("DataSource.Error", "Semantic view 'TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_LOD' not found - it may have been dropped or renamed, or your role may not have access")
+				        else ViewRows{0}[Data]
+				in
+				    SV_V2_LOD1
+
+	annotation PBI_ResultType = Table

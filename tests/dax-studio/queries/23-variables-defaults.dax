@@ -1,0 +1,7 @@
+// Plain SV_V2_VARIABLES item: variable defaults (MIN_PRICE 0, so every order is PREMIUM).
+// Oracle: PREMIUM 1500000 orders
+EVALUATE
+SUMMARIZECOLUMNS(
+    SV_V2_VARIABLES[PRICE_TIER],
+    "Orders", [Sum OPEN_AWARE_COUNT (VARIABLES)]
+)

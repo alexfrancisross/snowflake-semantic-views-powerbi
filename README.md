@@ -89,6 +89,8 @@ root/
 
 - **DirectQuery Support** - Query Snowflake in real-time. No scheduled refreshes, no stale data.
 - **Full Semantic Views Support** - Works with DIMENSIONS, METRICS, and FACTS as defined in your semantic layer.
+- **Semantic Metadata** - Comments, synonyms and sample values from `DESCRIBE SEMANTIC VIEW` become field descriptions. Desktop doesn't keep a connector's descriptions when it loads a table, so they show in the Fields pane for models made with the PBIT generator. Named filters (`LABELS = (FILTER)`) work as boolean columns.
+- **Variables** - Set semantic view variables from Power Query or a slicer through the `(parameters)` navigator item.
 - **Multiple Authentication Methods** - OAuth, username/password, and key-pair authentication.
 - **Enterprise-Ready Installer** - MSI package for IT-managed deployments with silent install support.
 - **PBIT Generator** - Companion Streamlit app that creates ready-to-use Power BI template files.
@@ -143,6 +145,21 @@ If you prefer manual installation or need to install on a non-standard path:
 7. Select the semantic view and click **Load** or **Transform Data**
 
 The connector automatically detects dimensions, metrics, and facts from your semantic view metadata. Just drag fields onto your report and the connector handles the SQL translation behind the scenes.
+
+### Semantic view variables
+
+A semantic view that declares `VARIABLES` gets a second navigator item, **`<view> (parameters)`**. It is a function with one optional parameter per variable, typed from the variable's data type (NUMBER → number, DATE → date, BOOLEAN → true/false, anything else → text):
+
+```m
+SV = Source{[name = "MY_DB"]}[Data]{[name = "MY_SCHEMA"]}[Data],
+Orders = SV{[name = "SV_ORDERS (parameters)"]}[Data](#date(1996, 6, 30), null, null, 300000)
+```
+
+- Parameters are listed in the order of `SHOW SEMANTIC VARIABLES` (alphabetical). Leave a parameter empty (`null`) to use the variable's default.
+- A variable with no default must be set; otherwise the query fails before it reaches Snowflake with a message naming the variable.
+- To set a variable from a slicer, create a Power Query parameter, pass it to the function, and [bind it to a field](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-dynamic-m-query-parameters) (dynamic M parameter).
+- The plain `<view>` item is unchanged and always uses the defaults, so existing reports keep working.
+- The values are passed as arguments to the view in the generated standard SQL, `FROM "DB"."SCHEMA"."SV_ORDERS"("MIN_PRICE" => 300000::NUMBER(38,0))`, so the `(parameters)` item supports everything the plain item does: facts next to dimensions, row counts, distinct counts and other aggregates of dimensions.
 
 ## Building the Connector from Source
 
@@ -259,37 +276,11 @@ Run the scripts in order (01, 02, 03, 04) to create a complete test environment.
 
 ## Known Limitations
 
-### Preview Errors for Complex Semantic Views
+### Previews of Views with Incompatible Members
 
-Some semantic views may display errors in Power BI's Navigator preview pane or Power Query Editor. This is expected behavior and does not prevent the view from working.
+The Navigator preview asks for every column of a view at once. Snowflake refuses a query that combines members with incompatible grain or join paths, so a view whose members can't all be queried together shows an error in the preview. The view still works: click **Load** and pick compatible columns in your report.
 
-![Preview error in Navigator](img/preview-error-navigator.png)
-**Example: Preview error when selecting a complex semantic view**
-
-**Why this happens:**
-
-When Power BI previews a semantic view, it attempts to query all columns at once (`SELECT *`). Snowflake Semantic Views enforce relationship constraints—dimensions and metrics must have compatible granularity and join paths. Complex views with multiple entity relationships may have column combinations that cannot be queried together in a single statement.
-
-For example, a semantic view might define:
-- Metrics from LINEITEM (fine grain)
-- Metrics from PARTSUPP (different grain)
-- Dimensions from both SUPPLIER and PART paths
-
-While each column works individually, selecting all columns simultaneously violates Snowflake's granularity rules, causing a preview error.
-
-**The workaround:**
-
-1. In the Navigator, click **Load** instead of previewing
-2. In the data model, select only the columns you need for your report
-3. Power BI will generate proper queries for your specific column selections
-
-**Sample views with preview limitations:**
-
-From the `tpch_sample_data/` scripts, these views may show preview errors:
-- `SV_SUPPLY_CHAIN` - M:M bridge table creates granularity conflicts
-- `SV_LINEITEM_DETAIL` - 7-table join with mixed entity granularity
-
-These views work correctly in DirectQuery when you select compatible column combinations (e.g., dimensions from one path with their related metrics).
+The sample views `SV_SUPPLY_CHAIN` and `SV_LINEITEM_DETAIL`, which showed this error in earlier versions, preview without error in 3.4.0.
 
 ### TOPN Over a Grouped/Aggregated Result Does Not Fold
 
@@ -350,6 +341,12 @@ measure is blank).
 `SUM(ORDER_COUNT)`) instead of `COUNTROWS()` when you need a true
 underlying fact count. You can cross-check that sum against a grand-total
 `ROW()` query with no dimensions to confirm it adds up correctly.
+
+`COUNTROWS` renders as `COUNT(IFF("<first grouped column>" IS NULL, 0, 1))`, so the
+group where that column is NULL is counted too (a plain `COUNT("<column>")` would
+return 0 there). With no dimension or fact grouped, `COUNTROWS` isn't folded:
+Snowflake rejects `COUNT(*)` on a semantic view, and counting an ungrouped column
+would give the row count of whichever logical table that column belongs to.
 
 ### Power BI Service and Gateway Configuration
 
@@ -443,7 +440,7 @@ You can also use "Analyze in Excel" to create PivotTables connected to your sema
 
 ## Version
 
-3.3.2
+3.4.0
 
 See [CHANGELOG.md](CHANGELOG.md) for release history.
 

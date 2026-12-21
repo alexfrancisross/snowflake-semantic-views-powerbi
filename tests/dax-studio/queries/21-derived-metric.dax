@@ -1,0 +1,7 @@
+// Derived (view-level) metric REVENUE_PER_CUSTOMER by region
+EVALUATE
+SUMMARIZECOLUMNS(
+    SV_V2_ORDERS[REGION_NAME],
+    "Revenue per customer", [Sum REVENUE_PER_CUSTOMER (ORDERS)]
+)
+ORDER BY SV_V2_ORDERS[REGION_NAME]

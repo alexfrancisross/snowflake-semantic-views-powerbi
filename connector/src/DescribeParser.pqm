@@ -1,0 +1,343 @@
+// DescribeParser.pqm
+// Parses DESCRIBE SEMANTIC VIEW output into a ViewMeta record, and formats the
+// descriptions shown in Power BI.
+//
+// DESCRIBE returns one row per property:
+//   (object_kind, object_name, parent_entity, property, property_value)
+// The shapes observed live are documented in tests/sv-feature-matrix.md and captured
+// as goldens in tests/fixtures/describe/.
+//
+// DESCRIBE only enriches the SHOW metadata. Nothing here may raise: malformed JSON
+// becomes an empty list, unknown kinds go to Extras, and any failure upstream yields
+// EmptyViewMeta.
+
+let
+    MAX_DESCRIPTION_LENGTH = 1000,
+    MAX_SAMPLE_VALUES = 10,
+    SEPARATOR = " · ",
+
+    KNOWN_KINDS = {"TABLE", "CONSTRAINT", "RELATIONSHIP", "DIMENSION", "FACT", "METRIC",
+        "DERIVED_METRIC", "VARIABLE", "IMPORT"},
+
+    EmptyViewMeta = [
+        Comment = null,
+        ExecuteAs = null,
+        MaxStaleness = null,
+        Capabilities = [Describe = false, Filters = false, Variables = false,
+            RequiredVariables = false, Imports = false, Lod = false],
+        Tables = {},
+        Relationships = {},
+        Members = [],
+        Filters = {},
+        Variables = {},
+        Imports = {},
+        Extras = {}
+    ],
+
+    // JSON array text -> list. A scalar becomes a one-item list; null or bad JSON -> {}
+    ParseJsonList = (value as any) as list =>
+        if value = null then {}
+        else if value is list then value
+        else
+            let
+                parsed = try Json.Document(Text.From(value)) otherwise null
+            in
+                if parsed = null then {}
+                else if parsed is list then parsed
+                else {parsed},
+
+    ParseBool = (value as any) as logical =>
+        if value is logical then value
+        else value <> null and Text.Lower(Text.Trim(Text.From(value))) = "true",
+
+    // Member keys are "KIND|TABLE|NAME". Derived metrics have no table, so their key
+    // is "METRIC||NAME", which matches SHOW's empty table_name.
+    MemberKey = (kind as text, table as nullable text, name as nullable text) as text =>
+        kind & "|" & (table ?? "") & "|" & (name ?? ""),
+
+    GetMember = (viewMeta as record, kind as text, table as nullable text, name as nullable text) as nullable record =>
+        if name = null then null
+        else Record.FieldOrDefault(viewMeta[Members], MemberKey(kind, table, name), null),
+
+    // Row-level column access that tolerates either case from the driver
+    NormalizeRows = (rows as table) as table =>
+        let
+            names = Table.ColumnNames(rows),
+            renames = List.Transform(names, each {_, Text.Lower(_)}),
+            lowered = Table.RenameColumns(rows, List.Select(renames, each _{0} <> _{1})),
+            required = {"object_kind", "object_name", "parent_entity", "property", "property_value"},
+            missing = List.Difference(required, Table.ColumnNames(lowered)),
+            withAll = List.Accumulate(missing, lowered, (t, c) => Table.AddColumn(t, c, each null))
+        in
+            Table.SelectColumns(withAll, required),
+
+    // Collapse property rows into one record per object
+    GroupObjects = (rows as table) as list =>
+        let
+            grouped = Table.Group(rows, {"object_kind", "object_name", "parent_entity"}, {
+                {"Props", (t) => Record.FromTable(Table.Distinct(
+                    Table.RenameColumns(Table.SelectColumns(t, {"property", "property_value"}),
+                        {{"property", "Name"}, {"property_value", "Value"}}),
+                    {"Name"})), type record}
+            })
+        in
+            Table.ToRecords(grouped),
+
+    ToViewMeta = (rows as table) as record =>
+        let
+            objects = GroupObjects(NormalizeRows(rows)),
+            ofKind = (kind) => List.Select(objects, each [object_kind] = kind),
+            prop = (o, name) => Record.FieldOrDefault(o[Props], name, null),
+
+            viewObj = List.First(List.Select(objects, each [object_kind] = null and [object_name] = null), null),
+            viewProps = if viewObj = null then [] else viewObj[Props],
+
+            imports = List.Transform(ofKind("IMPORT"), (o) => [
+                Id = o[object_name],
+                Database = prop(o, "IMPORTED_SEMANTIC_VIEW_DATABASE_NAME"),
+                Schema = prop(o, "IMPORTED_SEMANTIC_VIEW_SCHEMA_NAME"),
+                Name = prop(o, "IMPORTED_SEMANTIC_VIEW_NAME"),
+                QualifiedName = Text.Combine(List.RemoveNulls({Database, Schema, Name}), ".")
+            ]),
+            importNames = Record.FromList(
+                List.Transform(imports, each [QualifiedName]),
+                List.Transform(imports, each [Id])),
+            importedFrom = (o) =>
+                let id = prop(o, "SOURCE_IMPORT")
+                in if id = null then null else Record.FieldOrDefault(importNames, id, id),
+
+            constraints = List.Transform(ofKind("CONSTRAINT"), (o) => [
+                Name = o[object_name],
+                Table = o[parent_entity],
+                Type = prop(o, "CONSTRAINT_TYPE"),
+                StartColumn = prop(o, "START_COLUMN"),
+                EndColumn = prop(o, "END_COLUMN")
+            ]),
+
+            tables = List.Transform(ofKind("TABLE"), (o) => [
+                Name = o[object_name],
+                BaseTable = Text.Combine(List.RemoveNulls({
+                    prop(o, "BASE_TABLE_DATABASE_NAME"),
+                    prop(o, "BASE_TABLE_SCHEMA_NAME"),
+                    prop(o, "BASE_TABLE_NAME")}), "."),
+                Pk = ParseJsonList(prop(o, "PRIMARY_KEY")),
+                UniqueKeys = ParseJsonList(prop(o, "UNIQUE_KEY")),
+                Synonyms = ParseJsonList(prop(o, "SYNONYMS")),
+                Comment = prop(o, "COMMENT"),
+                ImportedFrom = importedFrom(o),
+                Constraints = List.Select(constraints, (c) => c[Table] = o[object_name])
+            ]),
+
+            relationships = List.Transform(ofKind("RELATIONSHIP"), (o) =>
+                let
+                    refKey = ParseJsonList(prop(o, "REF_KEY")),
+                    isRange = List.AnyTrue(List.Transform(refKey,
+                        each _ is record and Text.Upper(Text.From(Record.FieldOrDefault(_, "type", ""))) = "RANGE"))
+                in [
+                    Name = o[object_name],
+                    Table = prop(o, "TABLE") ?? o[parent_entity],
+                    Fk = ParseJsonList(prop(o, "FOREIGN_KEY")),
+                    RefTable = prop(o, "REF_TABLE"),
+                    RefKey = refKey,
+                    Kind = if isRange then "RANGE" else "EQUI"
+                ]),
+
+            memberObjects = List.Select(objects, each List.Contains(
+                {"DIMENSION", "FACT", "METRIC", "DERIVED_METRIC"}, [object_kind])),
+            members = List.Transform(memberObjects, (o) =>
+                let
+                    isDerived = o[object_kind] = "DERIVED_METRIC",
+                    kind = if isDerived then "METRIC" else o[object_kind],
+                    table = if isDerived then "" else (prop(o, "TABLE") ?? o[parent_entity] ?? ""),
+                    expression = prop(o, "EXPRESSION"),
+                    labels = List.Transform(ParseJsonList(prop(o, "LABELS")), each Text.Lower(Text.From(_)))
+                in [
+                    Kind = kind,
+                    Table = table,
+                    Name = o[object_name],
+                    IsDerived = isDerived,
+                    DataType = prop(o, "DATA_TYPE"),
+                    Expression = expression,
+                    Comment = prop(o, "COMMENT"),
+                    Synonyms = ParseJsonList(prop(o, "SYNONYMS")),
+                    Labels = labels,
+                    IsFilter = List.Contains(labels, "filter"),
+                    SampleValues = ParseJsonList(prop(o, "SAMPLE_VALUES")),
+                    IsEnum = ParseBool(prop(o, "IS_ENUM")),
+                    Access = prop(o, "ACCESS_MODIFIER") ?? "PUBLIC",
+                    NonAdditiveBy = ParseJsonList(prop(o, "NON_ADDITIVE_DIMENSIONS")),
+                    UsingRelationships = ParseJsonList(prop(o, "USING_RELATIONSHIPS")),
+                    IsLod = expression <> null and Text.Contains(Text.Upper(expression), "FIXED DIMENSIONS"),
+                    ImportedFrom = importedFrom(o)
+                ]),
+            membersByKey = Record.FromList(members,
+                List.Transform(members, each MemberKey([Kind], [Table], [Name]))),
+
+            filters = List.Transform(List.Select(members, each [IsFilter]), each [
+                Kind = [Kind], Table = [Table], Name = [Name],
+                Expression = [Expression], Comment = [Comment]
+            ]),
+
+            variables = List.Transform(ofKind("VARIABLE"), (o) =>
+                let default = prop(o, "DEFAULT_VALUE")
+                in [
+                    Name = o[object_name],
+                    DataType = prop(o, "DATA_TYPE"),
+                    Default = default,
+                    Required = default = null,
+                    Comment = prop(o, "COMMENT")
+                ]),
+
+            extras = List.Select(objects, each
+                not (([object_kind] = null and [object_name] = null) or List.Contains(KNOWN_KINDS, [object_kind])))
+        in [
+            Comment = Record.FieldOrDefault(viewProps, "COMMENT", null),
+            ExecuteAs = Record.FieldOrDefault(viewProps, "EXECUTE_AS", null),
+            MaxStaleness = Record.FieldOrDefault(viewProps, "MAX_STALENESS", null),
+            Capabilities = [
+                Describe = true,
+                Filters = List.Count(filters) > 0,
+                Variables = List.Count(variables) > 0,
+                RequiredVariables = List.AnyTrue(List.Transform(variables, each [Required])),
+                Imports = List.Count(imports) > 0,
+                Lod = List.AnyTrue(List.Transform(members, each [IsLod]))
+            ],
+            Tables = tables,
+            Relationships = relationships,
+            Members = membersByKey,
+            Filters = filters,
+            Variables = variables,
+            Imports = imports,
+            Extras = extras
+        ],
+
+    // A member record built from a SHOW row, for when DESCRIBE didn't return the member
+    FromShowRow = (kind as text, table as nullable text, name as nullable text, comment as nullable text,
+        synonyms as list, labels as list) as record =>
+        let lowered = List.Transform(labels, each Text.Lower(Text.From(_)))
+        in [
+            Kind = kind,
+            Table = table ?? "",
+            Name = name,
+            IsDerived = kind = "METRIC" and (table = null or table = ""),
+            DataType = null,
+            Expression = null,
+            Comment = comment,
+            Synonyms = synonyms,
+            Labels = lowered,
+            IsFilter = List.Contains(lowered, "filter"),
+            SampleValues = {},
+            IsEnum = false,
+            Access = "PUBLIC",
+            NonAdditiveBy = {},
+            UsingRelationships = {},
+            IsLod = false,
+            ImportedFrom = null
+        ],
+
+    // Reads every nested record and list value, so a lazy field's error is raised here
+    ForceValue = (value as any) as logical =>
+        if value is record then List.AllTrue(List.Transform(Record.ToList(value), @ForceValue))
+        else if value is list then List.AllTrue(List.Transform(value, @ForceValue))
+        else true,
+
+    // Same as ToViewMeta, but any failure (no rows, wrong shape, duplicate members) gives
+    // EmptyViewMeta. The fields are forced inside the try: record fields are lazy, so an
+    // error would otherwise surface later, outside it
+    SafeToViewMeta = (rows as any) as record =>
+        if not (rows is table) then EmptyViewMeta
+        else try (let viewMeta = ToViewMeta(rows) in if ForceValue(viewMeta) then viewMeta else viewMeta) otherwise EmptyViewMeta,
+
+    Truncate = (text as text, maxLength as number) as text =>
+        if Text.Length(text) <= maxLength then text
+        else Text.Start(text, maxLength - 1) & "…",
+
+    KindLabel = (kind as text, isFilter as logical) as text =>
+        if isFilter then "Filter"
+        else if kind = "DIMENSION" then "Dimension"
+        else if kind = "METRIC" then "Metric"
+        else if kind = "FACT" then "Fact"
+        else kind,
+
+    // "[Metric · ORDERS] Total order value · Synonyms: sales, revenue · Values: F, O, P"
+    // Pass member = null when DESCRIBE wasn't available; the SHOW fields are used instead.
+    FormatMemberDescription = (
+        kind as text,
+        table as nullable text,
+        comment as nullable text,
+        optional synonyms as nullable list,
+        optional member as nullable record
+    ) as text =>
+        let
+            isFilter = member <> null and member[IsFilter],
+            tableLabel = if member <> null and member[IsDerived] then "derived"
+                else if table = null or table = "" then null else table,
+            header = "[" & Text.Combine(List.RemoveNulls({KindLabel(kind, isFilter), tableLabel}), SEPARATOR) & "]",
+            commentText = if member <> null and member[Comment] <> null then member[Comment] else comment,
+            allSynonyms = List.Distinct(List.Transform(
+                (if synonyms = null then {} else synonyms) & (if member = null then {} else member[Synonyms]),
+                Text.From)),
+            sampleValues = if member = null then {} else member[SampleValues],
+            shownValues = List.Transform(List.FirstN(sampleValues, MAX_SAMPLE_VALUES), Text.From),
+            valuesText = if List.IsEmpty(shownValues) then null
+                else (if member[IsEnum] then "Values (complete): " else "Values: ")
+                    & Text.Combine(shownValues, ", ")
+                    & (if List.Count(sampleValues) > MAX_SAMPLE_VALUES then ", …" else ""),
+            filterText = if isFilter and member[Expression] <> null then "Condition: " & member[Expression] else null,
+            nonAdditive = if member = null then {} else List.Transform(member[NonAdditiveBy],
+                each if _ is record then Text.From(Record.FieldOrDefault(_, "dimension", "")) else Text.From(_)),
+            nonAdditiveText = if List.IsEmpty(nonAdditive) then null
+                else "Not additive over: " & Text.Combine(nonAdditive, ", "),
+            usingText = if member = null or List.IsEmpty(member[UsingRelationships]) then null
+                else "Uses relationship: " & Text.Combine(List.Transform(member[UsingRelationships], Text.From), ", "),
+            importText = if member = null or member[ImportedFrom] = null then null
+                else "Imported from " & member[ImportedFrom],
+            parts = List.RemoveNulls({
+                header & (if commentText = null or commentText = "" then "" else " " & commentText),
+                filterText,
+                if List.IsEmpty(allSynonyms) then null else "Synonyms: " & Text.Combine(allSynonyms, ", "),
+                valuesText,
+                nonAdditiveText,
+                usingText,
+                importText
+            })
+        in
+            Truncate(Text.Combine(parts, SEPARATOR), MAX_DESCRIPTION_LENGTH),
+
+    // One-paragraph summary of the view for the navigation table item
+    FormatViewSummary = (viewMeta as record) as nullable text =>
+        if not viewMeta[Capabilities][Describe] then null
+        else
+            let
+                tableText = (t) => t[Name]
+                    & (if List.IsEmpty(t[Pk]) then "" else " (PK " & Text.Combine(List.Transform(t[Pk], Text.From), ", ") & ")"),
+                relText = (r) => r[Table] & " → " & r[RefTable] & (if r[Kind] = "RANGE" then " (range)" else ""),
+                varText = (v) => v[Name] & (if v[Required] then " (required)" else " = " & Text.From(v[Default])),
+                parts = List.RemoveNulls({
+                    viewMeta[Comment],
+                    if List.IsEmpty(viewMeta[Tables]) then null
+                        else "Tables: " & Text.Combine(List.Transform(viewMeta[Tables], tableText), ", "),
+                    if List.IsEmpty(viewMeta[Relationships]) then null
+                        else "Relationships: " & Text.Combine(List.Transform(viewMeta[Relationships], relText), ", "),
+                    if List.IsEmpty(viewMeta[Filters]) then null
+                        else "Filters: " & Text.Combine(List.Transform(viewMeta[Filters], each [Table] & "." & [Name]), ", "),
+                    if List.IsEmpty(viewMeta[Variables]) then null
+                        else "Variables: " & Text.Combine(List.Transform(viewMeta[Variables], varText), ", "),
+                    if List.IsEmpty(viewMeta[Imports]) then null
+                        else "Imports: " & Text.Combine(List.Transform(viewMeta[Imports], each [QualifiedName]), ", ")
+                })
+            in
+                Truncate(Text.Combine(parts, ". "), MAX_DESCRIPTION_LENGTH)
+in
+    [
+        EmptyViewMeta = EmptyViewMeta,
+        ToViewMeta = ToViewMeta,
+        SafeToViewMeta = SafeToViewMeta,
+        MemberKey = MemberKey,
+        GetMember = GetMember,
+        FromShowRow = FromShowRow,
+        ParseJsonList = ParseJsonList,
+        FormatMemberDescription = FormatMemberDescription,
+        FormatViewSummary = FormatViewSummary,
+        MAX_DESCRIPTION_LENGTH = MAX_DESCRIPTION_LENGTH
+    ]

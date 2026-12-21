@@ -1,0 +1,109 @@
+/// v3.4.0 fixture: variables with defaults. Tables: CUSTOMER (PK C_CUSTKEY), ORDERS (PK O_ORDERKEY). Relationships: ORDERS → CUSTOMER. Variables: CUTOFF_DATE = TO_DATE('1995-01-01'), FOCUS_SEGMENT = 'BUILDING', INCLUDE_OPEN = TRUE, MIN_PRICE = 0
+table SV_V2_VARIABLES
+	lineageTag: 6af85d6d-7e3a-48f1-aa63-e1b145a26dd6
+
+	/// [Dimension · ORDERS] HISTORIC before CUTOFF_DATE
+	column ERA
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: d9aef8e5-4b92-437e-a255-7a2d4d1f8ff0
+		summarizeBy: none
+		sourceColumn: ERA
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · CUSTOMER] TRUE for the FOCUS_SEGMENT customers
+	column IS_FOCUS_SEGMENT
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		sourceProviderType: bit
+		lineageTag: d07117d7-2890-477f-8df5-ac7d94f25026
+		summarizeBy: none
+		sourceColumn: IS_FOCUS_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · CUSTOMER] Market segment
+	column MARKET_SEGMENT
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: 773fb6f7-ae9e-4005-8056-850bd072ffea
+		summarizeBy: none
+		sourceColumn: MARKET_SEGMENT
+		displayFolder: CUSTOMER
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Dimension · ORDERS] PREMIUM when the order price is at least MIN_PRICE
+	column PRICE_TIER
+		dataType: string
+		sourceProviderType: nvarchar(max)
+		lineageTag: efc5413d-9b79-43fa-9087-3ad299487c62
+		summarizeBy: none
+		sourceColumn: PRICE_TIER
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · ORDERS] Order count; excludes open orders when INCLUDE_OPEN is FALSE
+	column OPEN_AWARE_COUNT
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: 0a05de97-25b3-43db-bd26-75dbbd015157
+		summarizeBy: none
+		sourceColumn: OPEN_AWARE_COUNT
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Metric · ORDERS] Total order value
+	column TOTAL_REVENUE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: b9a51872-76e1-4c21-b5ba-55d720eefbd3
+		summarizeBy: none
+		sourceColumn: TOTAL_REVENUE
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	/// [Fact · ORDERS] Order total price
+	column ORDER_PRICE
+		dataType: decimal
+		sourceProviderType: double
+		lineageTag: ecd669f4-7985-4ba3-b956-52ef2c6a1afa
+		summarizeBy: none
+		sourceColumn: ORDER_PRICE
+		displayFolder: ORDERS
+
+		annotation SummarizationSetBy = Automatic
+
+	measure 'Sum OPEN_AWARE_COUNT (VARIABLES)' = SUM('SV_V2_VARIABLES'[OPEN_AWARE_COUNT])
+		lineageTag: d83122b9-dc88-418b-b1af-e458441dd65c
+
+	measure 'Sum TOTAL_REVENUE (VARIABLES)' = SUM('SV_V2_VARIABLES'[TOTAL_REVENUE])
+		lineageTag: ba2971ae-ee5c-47eb-ba1c-32eb92ab07f1
+
+	partition SV_V2_VARIABLES = m
+		mode: directQuery
+		source =
+				let
+				    Source = SnowflakeSemanticViews.Contents("cs83279.eu-west-2.aws", "XSMALL", null, null, null, null, null),
+				    DbRows = Table.SelectRows(Source, each [name] = "TPCH_RICH_DB"),
+				    TPCH_RICH_DB_DB = if Table.IsEmpty(DbRows)
+				        then error Error.Record("DataSource.Error", "Database 'TPCH_RICH_DB' not found - it may have been dropped or renamed, or your role may not have access")
+				        else DbRows{0}[Data],
+				    SchemaRows = Table.SelectRows(TPCH_RICH_DB_DB, each [name] = "TPCH_RICH_SVS_V2"),
+				    TPCH_RICH_SVS_V2_Schema = if Table.IsEmpty(SchemaRows)
+				        then error Error.Record("DataSource.Error", "Schema 'TPCH_RICH_DB.TPCH_RICH_SVS_V2' not found - it may have been dropped or renamed, or your role may not have access")
+				        else SchemaRows{0}[Data],
+				    ViewRows = Table.SelectRows(TPCH_RICH_SVS_V2_Schema, each [name] = "SV_V2_VARIABLES"),
+				    SV_V2_VARIABLES1 = if Table.IsEmpty(ViewRows)
+				        then error Error.Record("DataSource.Error", "Semantic view 'TPCH_RICH_DB.TPCH_RICH_SVS_V2.SV_V2_VARIABLES' not found - it may have been dropped or renamed, or your role may not have access")
+				        else ViewRows{0}[Data]
+				in
+				    SV_V2_VARIABLES1
+
+	annotation PBI_ResultType = Table
