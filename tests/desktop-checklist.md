@@ -29,7 +29,12 @@ Status for 3.4.0 (2026-12-18/19, Desktop driven from the Mac): all checks done.
 - 4: **fails by Desktop design**. A table loaded through Get Data has no column descriptions in
   the model (`INFO.VIEW.COLUMNS()`), so there is no tooltip. The same table from the generated
   TMDL/PBIT has them all. README and CHANGELOG say so.
-- 5: covered by DAX query 18 (named filter as a slicer), which matches the oracle in Desktop.
+- 5: pass after two fixes found with a real slicer (DAX query 18 matched only because Desktop
+  filtered locally). The slicer's value list on a FACTS-level filter failed with 000603 until it
+  got a `GROUP BY`. Selecting a value sent `Value.NullableEquals(Int64.From([URGENT_ONLY]), 1)`,
+  which didn't fold, so Desktop fetched all 1,500,121 rows. Both are fixed: the slicer lists
+  False/True and True sends `WHERE "URGENT_ONLY" = TRUE` (5 rows); test
+  `Folding-NamedFilterSlicer` and `test_named_filter_slicer_values`.
 - 6: pass. A `Prices` table `{100000, 300000, 450000}` bound to `MinPrice` (the column must be
   Decimal number; Whole number drops the binding), with a single-select page filter at 450000:
   the visual sent `"SV_V2_VARIABLES"("MIN_PRICE" => 450000::NUMBER(38,0))` and showed PREMIUM

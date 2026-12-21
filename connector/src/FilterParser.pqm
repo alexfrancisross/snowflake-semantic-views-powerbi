@@ -94,10 +94,16 @@ let
 
             // Check if this is a Power BI internal alias
             isInternalAlias = IsPowerBIAlias(rawCol),
-            isRightColAlias = if rightCol <> null then IsPowerBIAlias(rawRightCol) else false
+            isRightColAlias = if rightCol <> null then IsPowerBIAlias(rawRightCol) else false,
+
+            // Int64.From([BoolCol]) = 1
+            int64Logical = if isBinary and astOp = "Equals" then
+                ParseInt64Logical(node[Left]?, node[Right]?) ?? ParseInt64Logical(node[Right]?, node[Left]?)
+                else null
         in
+            if int64Logical <> null then int64Logical
             // If column is a Power BI alias, return ignore marker
-            if isInternalAlias then [Ignore = true]
+            else if isInternalAlias then [Ignore = true]
             // Handle IS NULL / IS NOT NULL patterns
             else if col <> null and nullOp <> null then
                 [Column = col, Operator = nullOp, Value = null]
@@ -106,6 +112,31 @@ let
                 [Column = col, Operator = sqlOp, Value = [ColumnRef = rightCol]]
             else if col <> null and finalOp <> null and val <> null then
                 [Column = col, Operator = finalOp, Value = val]
+            else null,
+
+    // =========================================================================
+    // HELPER: Boolean column compared as a number
+    // Power BI filters a boolean column (a slicer on a named filter) as
+    // Value.NullableEquals(Int64.From([Column]), 1), or 0 for false. Returns
+    // [Column = "COL", Operator = "=", Value = true/false, FromInt64 = true], or null for
+    // any other shape. FromInt64 marks it for the column type check in ParseFilterExpression:
+    // the same shape on a number column must not fold to = TRUE.
+    // =========================================================================
+    ParseInt64Logical = (call as nullable record, other as nullable record) as nullable record =>
+        let
+            isInvocation = call <> null and call[Kind]? = "Invocation",
+            funcNode = if isInvocation then call[Function]? else null,
+            funcValue = if funcNode <> null and funcNode[Kind]? = "Constant" then funcNode[Value]? else null,
+            isInt64From = funcValue <> null and
+                ((try funcValue = Int64.From otherwise false) or
+                 (try (funcValue(true) = 1 and funcValue(2.6) = 3) otherwise false)),
+            args = if isInt64From then call[Arguments]? else null,
+            fieldArg = if args <> null and List.Count(args) = 1 and args{0}[Kind]? = "FieldAccess" then args{0} else null,
+            rawCol = if fieldArg <> null then fieldArg[MemberName]? else null,
+            val = if other <> null and other[Kind]? = "Constant" then other[Value]? else null
+        in
+            if rawCol <> null and not IsPowerBIAlias(rawCol) and (val = 1 or val = 0) then
+                [Column = StripPrefix(rawCol), Operator = "=", Value = (val = 1), FromInt64 = true]
             else null,
 
     // =========================================================================
@@ -137,10 +168,15 @@ let
             col = StripPrefix(rawCol),
             val = if secondIsConst then secondArg[Value]?
                 else if firstIsConst then firstArg[Value]?
+                else null,
+
+            int64Logical = if isNullableEquals and hasArgs then
+                ParseInt64Logical(firstArg, secondArg) ?? ParseInt64Logical(secondArg, firstArg)
                 else null
         in
             if isNullableEquals and col <> null and val <> null then
                 [Column = col, Operator = "=", Value = val]
+            else if int64Logical <> null then int64Logical
             else null,
 
     // =========================================================================
@@ -384,6 +420,7 @@ let
             else if isNotEqualsPattern then notEqualsBranches{0}
             else if allValid and sameColumn then
                 [Column = columns{0}, Operator = "IN", Value = values]
+                    & (if List.AnyTrue(List.Transform(validBranches, each _[FromInt64]? = true)) then [FromInt64 = true] else [])
             else null,
 
     // =========================================================================
@@ -423,9 +460,12 @@ let
 
     // =========================================================================
     // MAIN: Parse a filter expression into SQL conditions
+    // isLogicalColumn (optional): (column name) => logical, true for a BOOLEAN column. Without
+    // it, Int64.From([col]) = 1 doesn't fold.
     // Returns: [Conditions = list, CanFold = logical, AllIgnored = logical, ErrorCondition = nullable record]
     // =========================================================================
-    ParseFilterExpression = (selector as function, escapeIdentifier as function, formatSqlValue as function) as record =>
+    ParseFilterExpression = (selector as function, escapeIdentifier as function, formatSqlValue as function,
+        optional isLogicalColumn as function) as record =>
         let
             // Get the AST from the filter expression
             exprAst = try RowExpression.From(selector) otherwise null,
@@ -467,8 +507,13 @@ let
             // Flatten the AST (handles single conditions and ANDs)
             flatNodes = FlattenAnd(exprAst),
 
-            // Parse each node into a condition
-            parsedConditions = List.Transform(flatNodes, each ParseNode(_)),
+            // Parse each node into a condition. An Int64.From condition on a column that isn't
+            // BOOLEAN becomes null (filtered locally)
+            checkInt64 = (cond) =>
+                if cond = null or cond[FromInt64]? <> true then cond
+                else if isLogicalColumn <> null and isLogicalColumn(cond[Column]) then Record.RemoveFields(cond, "FromInt64")
+                else null,
+            parsedConditions = List.Transform(flatNodes, each checkInt64(ParseNode(_))),
 
             // Apply BETWEEN optimization
             optimizedConditions = DetectBetween(parsedConditions),

@@ -1,0 +1,1 @@
+#table( type table [c8 = any, Orders = any] , {{"AFRICA", 59767} , {"AMERICA", 59902} , {"ASIA", 60166} , {"EUROPE", 60373} , {"MIDDLE EAST", 60135} } )

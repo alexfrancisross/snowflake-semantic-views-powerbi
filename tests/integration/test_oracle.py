@@ -77,6 +77,13 @@ class SemanticViewOracleTests(unittest.TestCase):
             f"SELECT r.R_NAME, COUNT(*) FROM {ORDERS_TO_REGION} WHERE o.O_ORDERPRIORITY = '1-URGENT' GROUP BY 1",
         )
 
+    def test_named_filter_slicer_values(self):
+        """A slicer lists a fact-level filter's values: the connector groups it (plain SELECT is 000603)."""
+        self.assertSameRows(
+            wrap(f'SELECT "URGENT_ONLY" AS "URGENT_ONLY" FROM {SVS}.SV_V2_ORDERS GROUP BY 1'),
+            f"SELECT DISTINCT o.O_ORDERPRIORITY = '1-URGENT' FROM {ORDERS_TO_REGION}",
+        )
+
     def test_named_filter_negated_plus_dimension_filter(self):
         self.assertSameRows(
             wrap(f'SELECT AGG("ORDER_COUNT") AS "Orders" FROM {SVS}.SV_V2_ORDERS '

@@ -273,7 +273,7 @@ SnowflakeSemanticViewsQueryType = type function (
     ]),
     // role stays in the data source path, as in Contents, so both share one credential
     optional role as (type text meta [
-        Documentation.FieldCaption = "Role (optional)"
+        Documentation.FieldCaption = "Role"
     ])
 ) as table meta [
     Documentation.Name = "Snowflake Semantic Views query",
@@ -362,7 +362,7 @@ SnowflakeSemanticViewsType =
             Documentation.SampleValues = { "COMPUTE_WH" }
         ]),
         optional role as (type text meta [
-            Documentation.FieldCaption = "Role (optional)",
+            Documentation.FieldCaption = "Role",
             Documentation.FieldDescription = "Snowflake role to use for the session. Leave empty for default role.",
             Documentation.SampleValues = { "ACCOUNTADMIN", "PUBLIC" }
         ]),
@@ -1050,7 +1050,8 @@ SnowflakeSemanticViewsSession = (
                                         [TableName = state[QualifiedName]?], true),
 
                                     // Use FilterParser module to parse the filter expression
-                                    parseResult = FilterParser[ParseFilterExpression](selector, EscapeIdentifier, FormatSqlValue),
+                                    parseResult = FilterParser[ParseFilterExpression](selector, EscapeIdentifier, FormatSqlValue,
+                                        (col) => IsLogicalColumn(state[Metadata], col)),
 
                                     // Extract results from parser
                                     realConditions = parseResult[Conditions],
@@ -2169,6 +2170,11 @@ UpdateStateWithSelectedColumns = (state as record, columns as list, metadata as 
     in
         state & [SelectedColumns = columns, SelectedMetrics = selectedMetrics];
 
+// True when the view's column is BOOLEAN (a named filter, or a boolean dimension or fact)
+IsLogicalColumn = (metadata as list, columnName as text) as logical =>
+    List.AnyTrue(List.Transform(metadata, each [ColumnName] = columnName
+        and Text.StartsWith(Text.Upper([ColumnType]? ?? ""), "BOOLEAN")));
+
 //
 // Build Minimal Table Type (Type Number for Metrics)
 // Returns type table with type number for METRICS - enables sigma icons in Power BI
@@ -2714,16 +2720,23 @@ BuildGroupByClauseContent = (dimensions as list, metrics as list, facts as list,
         dimensionOrdinals = List.RemoveNulls(List.Transform(dimensions, each getOrdinal(_))),
         factOrdinals = List.RemoveNulls(List.Transform(facts, each getOrdinal(_))),
 
+        // A named filter defined on a fact can't be selected without GROUP BY (Snowflake 000603),
+        // e.g. the value list of a slicer on the filter. Every selected fact is grouped with it,
+        // since a plain fact next to the filter fails the same way; duplicate rows collapse
+        hasFilterFact = List.AnyTrue(List.Transform(facts, each Record.FieldOrDefault(_, "IsFilter", false) = true)),
+
         // Build GROUP BY clause using ordinal positions
         // - Dimensions present: GROUP BY dimensions + facts
         // - Metrics only (no dimensions): GROUP BY facts only
-        // - Facts only: No GROUP BY needed
+        // - Facts only: No GROUP BY needed, unless one of them is a named filter
         groupByCols = if not List.IsEmpty(dimensions) then
             // Have dimensions - always group by them (+ facts if metrics present)
             Text.Combine(dimensionOrdinals & factOrdinals, ", ")
         else if not List.IsEmpty(metrics) then
             // Metrics without dimensions - group by facts only
             if not List.IsEmpty(facts) then Text.Combine(factOrdinals, ", ") else null
+        else if hasFilterFact then
+            Text.Combine(factOrdinals, ", ")
         else
             // Facts only - no grouping needed
             null
@@ -2967,7 +2980,7 @@ GenerateSemanticViewQuery = (qualifiedName as text, selectedColumns as list, met
 
         // Determine if GROUP BY is needed - also needed when generating from full metadata with metrics
         needsGroupBy = (groupByCols <> null and Text.Length(groupByCols) > 0 and
-            (not List.IsEmpty(metrics) or not List.IsEmpty(dimensions))) or
+            (not List.IsEmpty(metrics) or not List.IsEmpty(dimensions) or not List.IsEmpty(facts))) or
             (allMetricsExist and not List.IsEmpty(allDimensionsForGroupBy)),
 
         // Use computed GROUP BY columns when generating from full metadata
@@ -3080,8 +3093,18 @@ FormatVariableLiteral = (value as any, dataType as nullable text) as text =>
             else if value is datetimezone then "'" & DateTimeZone.ToText(value, "yyyy-MM-dd HH:mm:ss.fffffffzzz", "en-US") & "'"
             else if value is time then "'" & Time.ToText(value, "HH:mm:ss.fffffff", "en-US") & "'"
             else FormatSqlValue(value),
-        // Only a plain type name is used as a cast target (never arbitrary metadata text)
-        isSafeType = dataType <> null and Text.Length(Text.Select(Text.Upper(dataType), {"A".."Z", "0".."9", "_", "(", ")", ",", " "})) = Text.Length(dataType)
+        // Only a plain type name, optionally with (n) or (n,m), is used as a cast target (never
+        // arbitrary metadata text)
+        upperType = Text.Upper(dataType ?? ""),
+        openParen = Text.PositionOf(upperType, "("),
+        typeName = if openParen < 0 then upperType else Text.Start(upperType, openParen),
+        typeArgs = if openParen < 0 then null else Text.Range(upperType, openParen),
+        argsInside = if typeArgs <> null and Text.EndsWith(typeArgs, ")") and Text.Length(typeArgs) > 2
+            then Text.Middle(typeArgs, 1, Text.Length(typeArgs) - 2) else null,
+        argParts = if argsInside <> null then Text.Split(argsInside, ",") else {},
+        isSafeType = typeName <> "" and Text.Select(typeName, {"A".."Z", "0".."9", "_"}) = typeName
+            and (typeArgs = null or (List.Count(argParts) <= 2
+                and List.AllTrue(List.Transform(argParts, each _ <> "" and Text.Select(_, {"0".."9"}) = _))))
     in
         if value = null or not isSafeType then literal else literal & "::" & dataType;
 
@@ -3361,6 +3384,24 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
         pvInfo = GetPreviewFilterInfo(pvContext, "V", pvMetadata),
         pvFailing = GetPreviewFilterInfo([ExecuteQuery = (sql as text) => error "000603 internal error"], "V", pvMetadata),
 
+        // --- A named filter on a fact, selected on its own (a slicer's value list), is grouped ---
+        nfMetadata = {
+            [ColumnName = "URGENT_ONLY", ColumnKind = KIND_FACT, IsFilter = true, SourceColumn = "URGENT_ONLY"],
+            [ColumnName = "ORDER_PRICE", ColumnKind = KIND_FACT, IsFilter = false, SourceColumn = "ORDER_PRICE"]},
+        nfSqlFilter = GenerateSemanticViewQuery("V", {"URGENT_ONLY"}, nfMetadata),
+        nfSqlFact = GenerateSemanticViewQuery("V", {"ORDER_PRICE"}, nfMetadata),
+
+        // --- Int64.From([col]) = 1 (a boolean slicer) folds only for a BOOLEAN column ---
+        i64Metadata = {[ColumnName = "URGENT_ONLY", ColumnType = "BOOLEAN"], [ColumnName = "QUANTITY", ColumnType = "NUMBER(38,0)"]},
+        i64Parse = (selector) => FilterParser[ParseFilterExpression](selector, EscapeIdentifier, FormatSqlValue,
+            (col) => IsLogicalColumn(i64Metadata, col)),
+        i64Boolean = i64Parse((r) => Value.NullableEquals(Int64.From(r[t0.URGENT_ONLY]), 1)),
+        i64False = i64Parse((r) => Int64.From(r[t0.URGENT_ONLY]) = 0),
+        i64Number = i64Parse((r) => Value.NullableEquals(Int64.From(r[t0.QUANTITY]), 1)),
+        i64Alias = i64Parse((r) => Value.NullableEquals(Int64.From(r[a0]), 1)),
+        i64NoCheck = FilterParser[ParseFilterExpression]((r) => Value.NullableEquals(Int64.From(r[t0.URGENT_ONLY]), 1),
+            EscapeIdentifier, FormatSqlValue),
+
         // --- ParseSnowflakeServer: PrivateLink, org-account style (no region segment) ---
         pPrivateLinkOrg = ParseSnowflakeServer("myorg-myaccount.privatelink.snowflakecomputing.com"),
 
@@ -3517,6 +3558,9 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
         dpEmpty = DescribeParser[SafeToViewMeta](#table(dpCols, {})),
         dpWrongShape = DescribeParser[SafeToViewMeta](#table({"x"}, {{1}})),
         dpNotATable = DescribeParser[SafeToViewMeta](null),
+        dpDuplicate = DescribeParser[SafeToViewMeta](#table(dpCols, {
+            {"METRIC", "R", null, "EXPRESSION", "SUM(X)"},
+            {"DERIVED_METRIC", "R", null, "EXPRESSION", "SUM(Y)"}})),
         dpUpperCase = DescribeParser[ToViewMeta](#table(List.Transform(dpCols, Text.Upper),
             {{"TABLE", "T", null, "PRIMARY_KEY", "[""K""]"}})),
 
@@ -3581,6 +3625,7 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
         varMissing = CheckRequiredVariables(varDefinitions, [MIN_PRICE = 1]),
         varNotMissing = CheckRequiredVariables(varDefinitions, [CUTOFF_DATE = #date(1995, 1, 1)]),
         varUnsafeType = FormatVariableLiteral(1, "NUMBER; DROP TABLE X"),
+        varParenInjection = FormatVariableLiteral(1, "NUMBER) UNION ALL SELECT (1"),
 
         varFunction = BuildVariablesFunction("SV_V2_VARIABLES", varDefinitions, (values) => #table({"V"}, {{values}})),
         varFunctionType = Value.Type(varFunction),
@@ -3690,6 +3735,14 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
 
             makeCase("Preview_Probe_SkipsFilterAndDuplicate", "REGION=ASIA", pvInfo[Column] & "=" & pvInfo[SampleValue]),
             makeCase("Preview_Probe_ErrorMeansNoFilter", 0, List.Count(GeneratePreviewFilter(pvFailing))),
+            makeCase("NamedFilter_FactFilterAlone_Grouped", "SELECT ""URGENT_ONLY"" AS ""URGENT_ONLY"" FROM V GROUP BY 1", nfSqlFilter),
+            makeCase("NamedFilter_PlainFactNotGrouped", false, Text.Contains(nfSqlFact, "GROUP BY")),
+            makeCase("Int64Logical_BooleanFolds", "URGENT_ONLY=true",
+                let c = i64Boolean[Conditions]{0} in c[Column] & c[Operator] & Text.From(c[Value]) & Text.Combine(List.Skip(Record.FieldNames(c), 3))),
+            makeCase("Int64Logical_ZeroIsFalse", false, i64False[Conditions]{0}[Value]),
+            makeCase("Int64Logical_NumberColumnNotFolded", false, i64Number[CanFold]),
+            makeCase("Int64Logical_AliasNotFolded", false, i64Alias[CanFold]),
+            makeCase("Int64Logical_NoTypeCheckNotFolded", false, i64NoCheck[CanFold]),
 
             makeCase("Describe_ViewComment", "View comment", dpMeta[Comment]),
             makeCase("Describe_Pk_ParsedFromJson", "O_ORDERKEY", Text.Combine(dpOrdersTable[Pk], ",")),
@@ -3709,6 +3762,7 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
             makeCase("Describe_Empty_DescribeTrue", true, dpEmpty[Capabilities][Describe]),
             makeCase("Describe_WrongShape_NoError", 0, List.Count(dpWrongShape[Tables])),
             makeCase("Describe_NotATable_EmptyViewMeta", false, dpNotATable[Capabilities][Describe]),
+            makeCase("Describe_DuplicateMembers_EmptyViewMeta", false, dpDuplicate[Capabilities][Describe]),
             makeCase("Describe_UpperCaseColumns_Normalised", "K", Text.Combine(dpUpperCase[Tables]{0}[Pk], ",")),
 
             makeCase("Description_Format",
@@ -3763,6 +3817,8 @@ shared SnowflakeSemanticViews.RunUnitTests = () as table =>
                 varMissing[Message]),
             makeCase("Variables_RequiredSet_NoError", true, varNotMissing = null),
             makeCase("Variables_UnsafeType_NoCast", "1", varUnsafeType),
+            makeCase("Variables_ParenInjection_NoCast", "1", varParenInjection),
+            makeCase("Variables_NumberLiteral", "1::NUMBER(38,0)", FormatVariableLiteral(1, "NUMBER(38,0)")),
             makeCase("Variables_TimestampLiteral", "'1996-06-30 13:45:00.0000000'::TIMESTAMP_NTZ(9)",
                 FormatVariableLiteral(#datetime(1996, 6, 30, 13, 45, 0), "TIMESTAMP_NTZ(9)")),
             makeCase("Variables_NullLiteral_NoCast", "NULL", FormatVariableLiteral(null, "DATE")),

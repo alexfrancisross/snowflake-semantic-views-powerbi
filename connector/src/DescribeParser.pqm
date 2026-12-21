@@ -235,10 +235,18 @@ let
             ImportedFrom = null
         ],
 
-    // Same as ToViewMeta, but any failure (no rows, wrong shape) gives EmptyViewMeta
+    // Reads every nested record and list value, so a lazy field's error is raised here
+    ForceValue = (value as any) as logical =>
+        if value is record then List.AllTrue(List.Transform(Record.ToList(value), @ForceValue))
+        else if value is list then List.AllTrue(List.Transform(value, @ForceValue))
+        else true,
+
+    // Same as ToViewMeta, but any failure (no rows, wrong shape, duplicate members) gives
+    // EmptyViewMeta. The fields are forced inside the try: record fields are lazy, so an
+    // error would otherwise surface later, outside it
     SafeToViewMeta = (rows as any) as record =>
         if not (rows is table) then EmptyViewMeta
-        else try ToViewMeta(rows) otherwise EmptyViewMeta,
+        else try (let viewMeta = ToViewMeta(rows) in if ForceValue(viewMeta) then viewMeta else viewMeta) otherwise EmptyViewMeta,
 
     Truncate = (text as text, maxLength as number) as text =>
         if Text.Length(text) <= maxLength then text

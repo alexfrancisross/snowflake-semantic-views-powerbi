@@ -48,6 +48,14 @@ All notable changes to the Snowflake Semantic Views Power BI Connector.
   every dimension without `GROUP BY`, and Snowflake answers a bare named filter with an
   internal error (000603). The probe now leaves filters out, and a failing probe only
   turns off the preview filter.
+- **Slicer on a named filter defined under FACTS failed (000603)**: the slicer's value
+  list selected the filter column alone with no `GROUP BY`. A fact-level filter now gets
+  a `GROUP BY`, so the slicer lists true and false.
+- **Boolean slicers didn't fold in Desktop**: Desktop filters a boolean column as
+  `Value.NullableEquals(Int64.From([col]), 1)` (0 for false), which the filter parser
+  rejected, so selecting a value fetched every row of the view and filtered it locally.
+  It now folds to `WHERE "col" = TRUE` (or `FALSE`) when the column is `BOOLEAN`; the same
+  shape on a number column still filters locally.
 - **Generated models rounded high-scale numbers**: the PBIT/TMDL generator mapped every
   `NUMBER` to Fixed decimal, which keeps 4 decimal places, so `NUMBER(36,6)` showed
   14.9654 instead of 14.965436. A scale above 4 now maps to double.
