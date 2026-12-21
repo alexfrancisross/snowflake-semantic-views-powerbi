@@ -7,13 +7,14 @@ Parallel fetching: Uses ThreadPoolExecutor for batch metadata loading.
 """
 
 from typing import Any, Literal
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FuturesTimeoutError
 import streamlit as st
 
 from .logging_config import get_logger
 from .host_builder import resolve_server_host
 from .validation import escape_identifier, build_qualified_name
+from . import sv_describe
 
 logger = get_logger(__name__)
 
@@ -234,6 +235,12 @@ class ColumnMetadata:
     is_hidden: bool = False  # isHidden in Power BI model
     data_category: str | None = None  # "Country", "City", "WebUrl", "ImageUrl", etc.
     format_string: str | None = None  # "$#,##0.00", "0.00%", custom formats
+    # Semantic view details from SHOW + DESCRIBE SEMANTIC VIEW (empty for views/tables)
+    logical_table: str | None = None  # Logical table in the semantic view ("" for derived metrics)
+    synonyms: list[str] = field(default_factory=list)
+    sample_values: list[Any] = field(default_factory=list)
+    is_enum: bool = False  # SAMPLE_VALUES is the complete list of values
+    is_filter: bool = False  # Named filter (LABELS = (FILTER)): a boolean dimension or fact
 
 
 @dataclass
@@ -344,6 +351,7 @@ class SemanticViewMetadata:
     table_metadata: TableMetadata | None = None  # Table-level comment and stats
     constraints: list[ConstraintMetadata] | None = None  # PK/FK/UNIQUE constraints
     relationships: list[RelationshipMetadata] | None = None  # FK relationships (outgoing)
+    view_meta: sv_describe.ViewMeta | None = None  # DESCRIBE SEMANTIC VIEW model (semantic views only)
 
     @property
     def full_name(self) -> str:
@@ -1004,24 +1012,6 @@ def get_table_relationships(
     return relationships
 
 
-def _get_description_with_fallback(description: str | None, expression: str | None) -> str | None:
-    """
-    Get description, using expression as fallback if description is empty.
-
-    Args:
-        description: Explicit description from metadata
-        expression: Expression/formula for the column
-
-    Returns:
-        Description string (or expression wrapped in brackets as fallback)
-    """
-    if description and description != "None" and description.strip():
-        return description
-    if expression and expression != "None" and expression.strip():
-        return f"[Expression: {expression}]"
-    return None
-
-
 def _resolve_duplicate_column_names(columns: list[dict]) -> list[tuple[str, str]]:
     """
     Resolve duplicate column names by adding numeric suffixes.
@@ -1118,14 +1108,15 @@ def get_semantic_view_metadata(
             for row in rows:
                 row_dict = _row_to_dict(row)
                 raw_desc = _get_row_value(row_dict, "comment")
-                expr = _get_row_value(row_dict, "expression")
                 col_name = _get_row_value(row_dict, "name", "")
                 columns.append({
                     'name': col_name,
                     'data_type': _get_row_value(row_dict, "data_type", default_type),
                     'kind': kind,
-                    'description': _get_description_with_fallback(raw_desc, expr),
-                    'expression': expr
+                    'comment': raw_desc if raw_desc and raw_desc != "None" else None,
+                    'logical_table': _get_row_value(row_dict, "table_name") or "",
+                    'synonyms': sv_describe.parse_json_list(_get_row_value(row_dict, "synonyms")),
+                    'labels': sv_describe.parse_json_list(_get_row_value(row_dict, "labels")),
                 })
         except Exception as e:
             log_snowflake_error(
@@ -1135,9 +1126,24 @@ def get_semantic_view_metadata(
             )
         return columns
 
-    # Run all three SHOW SEMANTIC queries in parallel for better performance
-    # This reduces latency from ~3 sequential queries to ~1 parallel batch
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    def fetch_describe() -> sv_describe.ViewMeta:
+        """DESCRIBE SEMANTIC VIEW enriches the SHOW columns; failure leaves them as they are."""
+        try:
+            rows = execute_with_timeout(
+                session,
+                f"DESCRIBE SEMANTIC VIEW {full_view}",
+                timeout_seconds=DEFAULT_QUERY_TIMEOUT_SECONDS,
+                description="DESCRIBE SEMANTIC VIEW"
+            )
+        except Exception as e:
+            log_snowflake_error(e, operation="Describing semantic view", context=full_view)
+            return sv_describe.ViewMeta()
+        return sv_describe.to_view_meta([_row_to_dict(r) for r in rows]) if rows else sv_describe.ViewMeta()
+
+    # Run the three SHOW SEMANTIC queries and DESCRIBE in parallel for better performance
+    # This reduces latency from ~4 sequential queries to ~1 parallel batch
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        future_describe = executor.submit(fetch_describe)
         future_dims = executor.submit(
             fetch_semantic_columns,
             f"SHOW SEMANTIC DIMENSIONS IN {full_view}",
@@ -1161,6 +1167,7 @@ def get_semantic_view_metadata(
         raw_columns.extend(future_dims.result())
         raw_columns.extend(future_metrics.result())
         raw_columns.extend(future_facts.result())
+        view_meta = future_describe.result()
 
     # Resolve duplicate column names with numeric suffixes (_2, _3, etc.)
     resolved_names = _resolve_duplicate_column_names(raw_columns)
@@ -1169,14 +1176,32 @@ def get_semantic_view_metadata(
     columns = []
     for i, col_data in enumerate(raw_columns):
         display_name, source_column = resolved_names[i]
+        kind = col_data['kind']
+        logical_table = col_data['logical_table']
+        member = view_meta.get_member(kind, logical_table, source_column) or sv_describe.from_show_row(
+            kind, logical_table, source_column, col_data['comment'], col_data['synonyms'], col_data['labels'])
+        if "filter" in [str(x).lower() for x in col_data['labels']]:
+            member.is_filter = True
+        synonyms = list(dict.fromkeys([str(x) for x in col_data['synonyms'] + member.synonyms]))
         columns.append(ColumnMetadata(
             name=display_name,
             data_type=col_data['data_type'],
-            kind=col_data['kind'],
-            description=col_data['description'],
-            expression=col_data['expression'],
-            source_column=source_column
+            kind=kind,
+            description=sv_describe.format_member_description(
+                kind, logical_table, col_data['comment'], col_data['synonyms'], member),
+            expression=member.expression,
+            source_column=source_column,
+            logical_table=logical_table,
+            synonyms=synonyms,
+            sample_values=member.sample_values,
+            is_enum=member.is_enum,
+            is_filter=member.is_filter,
         ))
+
+    # The DESCRIBE summary (tables, relationships, filters, variables) becomes the table description
+    view_summary = sv_describe.format_view_summary(view_meta)
+    if view_summary:
+        table_meta = TableMetadata(comment=view_summary)
 
     # Deduplicate by display name (same column can appear in multiple semantic kinds)
     seen_names: set[str] = set()
@@ -1192,7 +1217,8 @@ def get_semantic_view_metadata(
         view=view,
         columns=unique_columns,
         object_type="SEMANTIC_VIEW",
-        table_metadata=table_meta
+        table_metadata=table_meta,
+        view_meta=view_meta
     )
 
 

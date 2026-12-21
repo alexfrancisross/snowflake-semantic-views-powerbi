@@ -15,6 +15,7 @@ from typing import Any
 
 from .metadata_fetcher import SemanticViewMetadata, ColumnMetadata, ObjectType
 from .type_mappings import snowflake_to_pbi_type
+from . import sv_describe
 
 
 def generate_lineage_tag() -> str:
@@ -187,6 +188,19 @@ def get_summarize_by(column_kind: str, pbi_type: str, column_name: str = "") -> 
     return "none"
 
 
+def tmdl_description_lines(description: str | None, indent: str) -> list[str]:
+    """TMDL '///' description lines, placed directly above the object they describe."""
+    if not description:
+        return []
+    return [f"{indent}/// {line}".rstrip() for line in description.splitlines()]
+
+
+def _semantic_column_tmdl_lines(col: ColumnMetadata, indent: str) -> list[str]:
+    """displayFolder for semantic view columns (their logical table)."""
+    folder = sv_describe.display_folder(col)
+    return [f"{indent}displayFolder: {folder}"] if folder else []
+
+
 def generate_column_tmdl(col: ColumnMetadata) -> str:
     """
     Generate TMDL for a single column matching Power BI's format.
@@ -202,8 +216,11 @@ def generate_column_tmdl(col: ColumnMetadata) -> str:
     source_provider_type = get_source_provider_type(col.data_type, pbi_type)
     format_string = get_format_string(col.data_type, pbi_type)
     summarize_by = get_summarize_by(col.kind, pbi_type, col.name)
+    if col.is_enum and col.kind != "METRIC":
+        summarize_by = "none"  # SAMPLE_VALUES ... IS_ENUM: categorical, never summed
 
-    lines = [f'\t\tcolumn {col.name}']
+    lines = tmdl_description_lines(col.description, '\t\t')
+    lines.append(f'\t\tcolumn {col.name}')
 
     # Property order matches Power BI: dataType, formatString, sourceProviderType, lineageTag, summarizeBy, sourceColumn
     lines.append(f'\t\t\tdataType: {pbi_type}')
@@ -219,6 +236,7 @@ def generate_column_tmdl(col: ColumnMetadata) -> str:
     lines.append(f'\t\t\tsummarizeBy: {summarize_by}')
     source_col = col.source_column or col.name  # Use original name for DirectQuery
     lines.append(f'\t\t\tsourceColumn: {source_col}')
+    lines.extend(_semantic_column_tmdl_lines(col, '\t\t\t'))
 
     # Annotations
     lines.append('')
@@ -292,8 +310,11 @@ def generate_column_tmdl_no_indent(col: ColumnMetadata) -> str:
     source_provider_type = get_source_provider_type(col.data_type, pbi_type)
     format_string = get_format_string(col.data_type, pbi_type)
     summarize_by = get_summarize_by(col.kind, pbi_type, col.name)
+    if col.is_enum and col.kind != "METRIC":
+        summarize_by = "none"  # SAMPLE_VALUES ... IS_ENUM: categorical, never summed
 
-    lines = [f'\tcolumn {col.name}']
+    lines = tmdl_description_lines(col.description, '\t')
+    lines.append(f'\tcolumn {col.name}')
 
     # Property order matches Power BI: dataType, formatString, sourceProviderType, lineageTag, summarizeBy, sourceColumn
     lines.append(f'\t\tdataType: {pbi_type}')
@@ -309,6 +330,7 @@ def generate_column_tmdl_no_indent(col: ColumnMetadata) -> str:
     lines.append(f'\t\tsummarizeBy: {summarize_by}')
     source_col = col.source_column or col.name  # Use original name for DirectQuery
     lines.append(f'\t\tsourceColumn: {source_col}')
+    lines.extend(_semantic_column_tmdl_lines(col, '\t\t'))
 
     # Annotations
     lines.append('')
@@ -469,6 +491,10 @@ def generate_table_tmdl(
 
     # Build table TMDL - matching Power BI Desktop format (no leading tabs)
     header = "createOrReplace\n\n" if include_create_or_replace else ""
+    table_comment = metadata.table_metadata.comment if metadata.table_metadata else None
+    description = "\n".join(tmdl_description_lines(table_comment, ""))
+    if description:
+        header += description + "\n"
 
     if include_columns and metadata.columns:
         # Deduplicate columns to prevent TMDL errors
@@ -550,17 +576,31 @@ ref cultureInfo {culture}
     return model_tmdl
 
 
-def generate_culture_tmdl(culture: str = "en-US") -> str:
+def generate_culture_tmdl(culture: str = "en-US", views_metadata: list[SemanticViewMetadata] | None = None) -> str:
     """
     Generate culture TMDL file (e.g., en-US.tmdl).
 
     Args:
         culture: Culture code
+        views_metadata: When given, semantic view synonyms are added as linguistic
+            metadata (Q&A / Copilot terms)
 
     Returns:
         TMDL string for culture file
     """
+    content = None
+    if views_metadata:
+        content = sv_describe.linguistic_metadata([(m.view, m.columns) for m in views_metadata], culture)
+    if not content:
+        return f'''cultureInfo {culture}
+
+'''
+    body = "\n".join("\t\t\t" + line for line in json.dumps(content, indent=2, ensure_ascii=False).splitlines())
     return f'''cultureInfo {culture}
+
+\tlinguisticMetadata =
+{body}
+\t\tcontentType: json
 
 '''
 
@@ -647,6 +687,8 @@ def generate_model_bim(
         table = {
             "name": view_name,
             "lineageTag": generate_lineage_tag(),
+            **({"description": metadata.table_metadata.comment}
+               if metadata.table_metadata and metadata.table_metadata.comment else {}),
             "partitions": [
                 {
                     "name": view_name,
@@ -898,7 +940,7 @@ def generate_multi_view_tmdl_project(
         files[f"{model_folder}/definition/tables/{metadata.view}.tmdl"] = table_tmdl
 
     # Generate cultures folder (required by Power BI)
-    files[f"{model_folder}/definition/cultures/en-US.tmdl"] = generate_culture_tmdl("en-US")
+    files[f"{model_folder}/definition/cultures/en-US.tmdl"] = generate_culture_tmdl("en-US", views_metadata)
 
     # Report folder with proper page structure
     report_folder = f"{project_name}.Report"
