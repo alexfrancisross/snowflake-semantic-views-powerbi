@@ -33,11 +33,32 @@ from .metadata_fetcher import (
     has_composite_primary_key,
 )
 from .tmdl_generator import build_defensive_custom_m_lines
+from . import sv_describe
 from .type_mappings import snowflake_to_pbi_type
 
 
 # Current PBIT version (matches Power BI Desktop)
 PBIT_VERSION = "1.28"
+
+
+def _apply_semantic_column_properties(column_def: dict, col: Any) -> None:
+    """Display folder (logical table) and enum summarization for semantic view columns."""
+    folder = sv_describe.display_folder(col)
+    if folder:
+        column_def["displayFolder"] = folder
+    # SAMPLE_VALUES ... IS_ENUM marks a categorical column: never sum it, even if numeric
+    if getattr(col, "is_enum", False) and col.kind != "METRIC":
+        column_def["summarizeBy"] = "none"
+
+
+def _add_linguistic_metadata(model: dict, named_tables: list[tuple[str, list[Any]]]) -> None:
+    """Add the semantic view synonyms to the model culture for Q&A and Copilot."""
+    content = sv_describe.linguistic_metadata(named_tables, model.get("culture", "en-US"))
+    if content:
+        model["cultures"] = [{
+            "name": model.get("culture", "en-US"),
+            "linguisticMetadata": {"content": content, "contentType": "json"}
+        }]
 
 
 def generate_lineage_tag() -> str:
@@ -1275,6 +1296,7 @@ def _generate_table_definition(
             column_def["dataCategory"] = col.data_category
         if col.format_string:
             column_def["formatString"] = col.format_string
+        _apply_semantic_column_properties(column_def, col)
 
         columns.append(column_def)
 
@@ -1337,6 +1359,7 @@ def generate_data_model_schema(
         _generate_table_definition(metadata, server, warehouse)
         for metadata in views_metadata
     ]
+    named_tables = [(m.view, m.columns) for m in views_metadata]
 
     # Build full schema
     now = datetime.utcnow().isoformat(timespec='milliseconds')
@@ -1376,6 +1399,7 @@ def generate_data_model_schema(
         }
     }
 
+    _add_linguistic_metadata(schema["model"], named_tables)
     return json.dumps(schema, indent=2)
 
 
@@ -1601,6 +1625,7 @@ def _generate_table_definition_for_imagesave(
             column_def["dataCategory"] = col.data_category
         if col.format_string:
             column_def["formatString"] = col.format_string
+        _apply_semantic_column_properties(column_def, col)
 
         columns.append(column_def)
 
@@ -1733,6 +1758,7 @@ def _generate_table_definition_directquery(
             column_def["dataCategory"] = col.data_category
         if col.format_string:
             column_def["formatString"] = col.format_string
+        _apply_semantic_column_properties(column_def, col)
 
         columns.append(column_def)
 
@@ -1837,6 +1863,7 @@ def generate_data_model_schema_for_imagesave(
         _generate_table_definition_for_imagesave(metadata, server, warehouse)
         for metadata in views_metadata
     ]
+    named_tables = [(m.view, m.columns) for m in views_metadata]
 
     # Build full schema
     now = datetime.utcnow().isoformat(timespec='milliseconds')
@@ -1876,6 +1903,7 @@ def generate_data_model_schema_for_imagesave(
         }
     }
 
+    _add_linguistic_metadata(schema["model"], named_tables)
     return json.dumps(schema, indent=2)
 
 
@@ -1978,6 +2006,7 @@ def generate_data_model_schema_directquery(
         )
         for metadata, source_name, use_native in tables_to_generate
     ]
+    named_tables = [(t["name"], m.columns) for t, (m, _, _) in zip(tables, tables_to_generate)]
 
     # Determine which connectors are needed
     has_semantic_views = any(m.object_type == "SEMANTIC_VIEW" for m, _, _ in tables_to_generate)
@@ -2074,6 +2103,7 @@ def generate_data_model_schema_directquery(
     # Add relationships if any exist
     if pbi_relationships:
         model["relationships"] = pbi_relationships
+    _add_linguistic_metadata(model, named_tables)
 
     schema = {
         "name": str(uuid.uuid4()),

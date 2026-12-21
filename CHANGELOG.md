@@ -2,6 +2,81 @@
 
 All notable changes to the Snowflake Semantic Views Power BI Connector.
 
+## [3.4.0] - 2026-12-15
+
+### Added
+
+- **Semantic view metadata in Desktop**: the connector runs `DESCRIBE SEMANTIC VIEW`
+  next to the `SHOW` queries and attaches each column's comment, logical table,
+  synonyms, sample values (`IS_ENUM` marks a complete list), non-additive
+  dimensions, `USING` relationships and import source as its field description.
+  Desktop 2.160 doesn't copy these into the model when it loads a DirectQuery table,
+  so the Fields pane shows them only for models made with the PBIT generator.
+  The table gets a summary of logical tables, primary keys, relationships, filters,
+  variables and imports. DESCRIBE only enriches; if it fails, navigation and queries
+  work as before. New optional `describeMetadata` argument (default `true`) turns it off.
+- **Named filters** (`LABELS = (FILTER)`): a filter is a boolean column. Filtering on
+  it (a bare `[URGENT_ONLY]` from a slicer, `= true`, or `not`) folds to
+  `WHERE "URGENT_ONLY" = TRUE`.
+- **Semantic view variables**: a view with `VARIABLES` gets a second navigator item,
+  `<view> (parameters)`, a function with one optional typed parameter per variable,
+  usable from a dynamic M parameter. The values are passed as arguments to the view in
+  the standard SQL FROM clause (`FROM "DB"."S"."SV"("V" => value::TYPE)`), so the item
+  supports facts, row counts, distinct counts and computed columns like the plain item.
+  A required variable with no value fails before the query runs. The plain item's SQL
+  is unchanged.
+- **`SnowflakeSemanticViews.Query(server, warehouse, query)`**: runs a
+  `SELECT ... FROM SEMANTIC_VIEW(...)` or `WITH ... AS SEMANTIC VIEW` statement as
+  written (no folding). Other SQL is rejected.
+- **Aggregates over dimensions and facts** (`SUM`, `AVG`, `MIN`, `MAX`, `COUNT`,
+  `COUNT(DISTINCT)`) fold as plain SQL aggregates next to `AGG(metric)`.
+- **Clearer errors**: a missing required variable, grain errors (with the dimensions
+  the metric supports, from `SHOW SEMANTIC DIMENSIONS ... FOR METRIC`), a suspended
+  warehouse and an expired OAuth token now say what to change.
+- **PBIT/TMDL generator**: column and table descriptions from DESCRIBE, display
+  folders by logical table, synonyms in the culture's linguistic metadata (Q&A and
+  Copilot), and `summarizeBy: none` for `IS_ENUM` dimensions.
+- **New connector icon**, also shown in Add/Remove Programs.
+- **Tests**: v2 fixture views (`tpch_sample_data/05_v2_features.sql`), DESCRIBE goldens,
+  PQTest cases for every feature above (including `06-preview` for IMPORTS, LOD,
+  many-to-many, materializations and ad-hoc views), a base-table SQL oracle
+  (`tests/integration/test_oracle.py`) and `streamlit/tests/`.
+
+### Fixed
+
+- **Navigator preview failed on a view with a named filter**: the preview probe selected
+  every dimension without `GROUP BY`, and Snowflake answers a bare named filter with an
+  internal error (000603). The probe now leaves filters out, and a failing probe only
+  turns off the preview filter.
+- **Slicer on a named filter defined under FACTS failed (000603)**: the slicer's value
+  list selected the filter column alone with no `GROUP BY`. A fact-level filter now gets
+  a `GROUP BY`, so the slicer lists true and false.
+- **Boolean slicers didn't fold in Desktop**: Desktop filters a boolean column as
+  `Value.NullableEquals(Int64.From([col]), 1)` (0 for false), which the filter parser
+  rejected, so selecting a value fetched every row of the view and filtered it locally.
+  It now folds to `WHERE "col" = TRUE` (or `FALSE`) when the column is `BOOLEAN`; the same
+  shape on a number column still filters locally.
+- **Generated models rounded high-scale numbers**: the PBIT/TMDL generator mapped every
+  `NUMBER` to Fixed decimal, which keeps 4 decimal places, so `NUMBER(36,6)` showed
+  14.9654 instead of 14.965436. A scale above 4 now maps to double.
+- **COUNTROWS returned 0 for a NULL group**: it rendered as `COUNT("<dimension>")`, which
+  skips NULLs, so the group where the counted dimension is NULL showed 0. It now renders
+  as `COUNT(IFF("<dimension>" IS NULL, 0, 1))`.
+- **Wrong totals from unmappable aggregates**: `OnGroup` used to substitute a metric
+  by position when it couldn't map an aggregate. It now maps the aggregate or raises
+  an error.
+- **Filters on aggregated columns** (for example `[Revenue] > 0` after grouping, as a
+  visual-level measure filter produces) were put in the inner `WHERE` and failed
+  with 000990. They now apply after aggregation.
+- **LIKE escaping**: `FormatSqlValue` didn't double backslashes, so the escaped
+  pattern from `Text.Contains(x, "a_b")` reached Snowflake as a wildcard. Numbers are
+  now formatted with the invariant culture.
+- The `role` argument wasn't passed to the driver; `useHighPrecision` and
+  `dateTimePrecision` were ignored.
+- The query tag and ADBC application name reported version 3.0; they now use the
+  connector version.
+- Removed dead modules from the `.mez`.
+
 ## [3.3.2] - 2026-08-11
 
 ### Added
@@ -58,25 +133,6 @@ All notable changes to the Snowflake Semantic Views Power BI Connector.
 
 ### Fixed
 
-- **DAX Studio test runner couldn't attach to a running Desktop session**:
-  `dscmd.exe`'s `-s` server parameter only matches an open Power BI Desktop
-  instance by the `.pbip`'s bare filename, not its full path, and `-d
-  <database>` must be omitted entirely - dscmd resolves the AS catalog
-  itself once it matches the instance; the Desktop-visible friendly name
-  isn't a valid catalog name to pass explicitly. `Run-DaxStudioTests.ps1`
-  was passing the full path plus an explicit database name, so every query
-  failed with "Unable to find a running Power BI Desktop instance...".
-  Fixed by passing `Split-Path $PbipPath -Leaf` to `-s` and dropping
-  `-DatabaseName` from the script.
-- **DAX Studio fixture (`tests/dax-studio/SnowflakeConnectorFixture.*`) was
-  stale**: rebuilt from a manually-verified, live-connected Power BI Desktop
-  project. The real `SV_REGIONAL_SALES` semantic view has grown to 16
-  columns (previously assumed 8); TMDL/report/pbip files updated to match.
-
-## [3.3.2] - 2026-08-10
-
-### Fixed
-
 - **"Basic filtering: Unable to obtain the list of items"**: this turned out
   to be two stacked bugs.
 
@@ -111,6 +167,21 @@ All notable changes to the Snowflake Semantic Views Power BI Connector.
   confirmed live: `snow sql` against the exact generated SQL returned
   correct per-group row counts, and basic filtering now works end-to-end in
   Power BI Desktop.
+
+- **DAX Studio test runner couldn't attach to a running Desktop session**:
+  `dscmd.exe`'s `-s` server parameter only matches an open Power BI Desktop
+  instance by the `.pbip`'s bare filename, not its full path, and `-d
+  <database>` must be omitted entirely - dscmd resolves the AS catalog
+  itself once it matches the instance; the Desktop-visible friendly name
+  isn't a valid catalog name to pass explicitly. `Run-DaxStudioTests.ps1`
+  was passing the full path plus an explicit database name, so every query
+  failed with "Unable to find a running Power BI Desktop instance...".
+  Fixed by passing `Split-Path $PbipPath -Leaf` to `-s` and dropping
+  `-DatabaseName` from the script.
+- **DAX Studio fixture (`tests/dax-studio/SnowflakeConnectorFixture.*`) was
+  stale**: rebuilt from a manually-verified, live-connected Power BI Desktop
+  project. The real `SV_REGIONAL_SALES` semantic view has grown to 16
+  columns (previously assumed 8); TMDL/report/pbip files updated to match.
 
 ## [3.3.1] - 2026-08-10
 
